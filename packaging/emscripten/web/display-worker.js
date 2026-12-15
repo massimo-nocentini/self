@@ -1,6 +1,6 @@
 // display-worker.js - OffscreenCanvas rendering worker for Self Morphic (UI2).
 
-import { WebDisplayRenderer } from './display-renderer.js';
+import { WebDisplayRenderer } from './display-renderer.js?v=@BUILD@';
 
 let renderer = null;
 

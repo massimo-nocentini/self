@@ -55,16 +55,17 @@ for (const name of vmAssets) {
   vmMeta[name] = { size: buf.length, sha256: sha256Hex(buf) };
 }
 
-// 2. Copy static web assets (including .nojekyll)
+// 2. Inventory static web assets (sorted for deterministic buildId)
+const staticFiles = [];
 if (existsSync(webSrcDir)) {
-  for (const entry of readdirSync(webSrcDir)) {
+  for (const entry of readdirSync(webSrcDir).sort()) {
     const src = join(webSrcDir, entry);
     if (statSync(src).isFile()) {
-      copyFileSync(src, join(webOutDir, entry));
+      const buf = readFileSync(src);
+      staticFiles.push({ name: entry, buf, sha256: sha256Hex(buf) });
     }
   }
 }
-writeFileSync(join(webOutDir, '.nojekyll'), '');
 
 // 3. Remove stale *.snap.gz entries, compress available snapshots, and record manifest entries
 for (const entry of readdirSync(snapOutDir)) {
@@ -129,9 +130,26 @@ for (const spec of SNAP_CATALOG) {
 
 const buildId = sha256Hex(
   Buffer.from(
-    `${vmMeta['SelfWeb.wasm'].sha256}:${vmMeta['SelfWeb.js'].sha256}:${snapshots.map((s) => s.sha256).join(',')}`
+    [
+      vmMeta['SelfWeb.wasm'].sha256,
+      vmMeta['SelfWeb.js'].sha256,
+      snapshots.map((s) => s.sha256).join(','),
+      staticFiles.map((f) => `${f.name}:${f.sha256}`).join(','),
+    ].join('|')
   )
 ).slice(0, 12);
+
+// 4. Write static web assets, replacing @BUILD@ in .html and .js for GitHub Pages cache-busting
+for (const file of staticFiles) {
+  const dst = join(webOutDir, file.name);
+  if (file.name.endsWith('.html') || file.name.endsWith('.js')) {
+    const text = file.buf.toString('utf8').replaceAll('@BUILD@', buildId);
+    writeFileSync(dst, text, 'utf8');
+  } else {
+    writeFileSync(dst, file.buf);
+  }
+}
+writeFileSync(join(webOutDir, '.nojekyll'), '');
 
 const manifest = {
   schemaVersion: 1,

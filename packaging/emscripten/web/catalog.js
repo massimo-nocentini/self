@@ -19,7 +19,7 @@ export function pickSnapshot(manifest, preferredId = 'core') {
   );
 }
 
-async function gunzipBytes(gzBytes) {
+export async function gunzipBytes(gzBytes) {
   if (typeof DecompressionStream !== 'undefined') {
     const ds = new DecompressionStream('gzip');
     const stream = new Blob([gzBytes]).stream().pipeThrough(ds);

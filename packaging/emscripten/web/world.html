@@ -1,209 +1,481 @@
 <!doctype html>
+<!-- world.html - Pharo-style Morphic (UI2) World page for Self WebAssembly -->
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Self Language — Morphic World (WebAssembly)</title>
-  <style>
-    :root {
-      --bg: #0f1218;
-      --panel: #161b24;
-      --border: #283042;
-      --text: #e6ecf5;
-      --muted: #8b97ad;
-      --ok: #46c88a;
-      --warn: #e9b949;
-      --danger: #f06a6a;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      width: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-    }
-    body {
-      display: flex;
-      flex-direction: column;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 12px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      z-index: 10;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-right: auto;
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: 14.5px;
-      font-weight: 650;
-    }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      color: var(--muted);
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: #111620;
-      border: 1px solid var(--border);
-    }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--warn);
-    }
-    .dot.ready { background: var(--ok); }
-    .dot.error { background: var(--danger); }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="description" content="The Self Morphic UI2 world running in your browser on WebAssembly.">
+<meta name="self-build" content="@BUILD@">
+<title>Self Morphic World</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=@BUILD@">
+<script type="module" src="./theme.js?v=@BUILD@"></script>
+<style>
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #eaeef2;
+  --border: #d7dde4;
+  --text: #1b1f24;
+  --muted: #5b6471;
+  --accent: #1d6fb8;
+  --accent-strong: #155a96;
+  --accent-soft: #e2eefa;
+  --on-accent: #ffffff;
+  --focus: #2563eb;
+  --stage: #d8dee9;
+  --track: #d3dae2;
+  --term-bg: #fbfcfd;
+  --term-fg: #1f242a;
+  --ok: #15803d;
+  --busy: #b45309;
+  --wait: #1d6fb8;
+  --saving: #7c3aed;
+  --bad: #b42318;
+  --shadow: 0 1px 2px rgb(15 30 50 / .06), 0 4px 16px rgb(15 30 50 / .06);
+  --float: 0 2px 6px rgb(15 30 50 / .12), 0 8px 28px rgb(15 30 50 / .14);
+  --scrim: rgb(15 30 50 / .32);
+  --radius: 10px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1216;
+    --surface: #171b21;
+    --surface-2: #212730;
+    --border: #2f3641;
+    --text: #e6eaef;
+    --muted: #9aa4b1;
+    --accent: #5aa9f0;
+    --accent-strong: #80bdf5;
+    --accent-soft: #15283b;
+    --on-accent: #07111b;
+    --focus: #7aa7ff;
+    --stage: #12161c;
+    --track: #2a313b;
+    --term-bg: #0b0e12;
+    --term-fg: #e2e6eb;
+    --ok: #4ade80;
+    --busy: #fbbf24;
+    --wait: #7aa7ff;
+    --saving: #c4a5ff;
+    --bad: #ff8a80;
+    --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 20px rgb(0 0 0 / .3);
+    --float: 0 2px 6px rgb(0 0 0 / .5), 0 8px 28px rgb(0 0 0 / .45);
+    --scrim: rgb(0 0 0 / .55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1216;
+  --surface: #171b21;
+  --surface-2: #212730;
+  --border: #2f3641;
+  --text: #e6eaef;
+  --muted: #9aa4b1;
+  --accent: #5aa9f0;
+  --accent-strong: #80bdf5;
+  --accent-soft: #15283b;
+  --on-accent: #07111b;
+  --focus: #7aa7ff;
+  --stage: #12161c;
+  --track: #2a313b;
+  --term-bg: #0b0e12;
+  --term-fg: #e2e6eb;
+  --ok: #4ade80;
+  --busy: #fbbf24;
+  --wait: #7aa7ff;
+  --saving: #c4a5ff;
+  --bad: #ff8a80;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 20px rgb(0 0 0 / .3);
+  --float: 0 2px 6px rgb(0 0 0 / .5), 0 8px 28px rgb(0 0 0 / .45);
+  --scrim: rgb(0 0 0 / .55);
+  color-scheme: dark;
+}
 
-    .hint {
-      font-size: 11.5px;
-      color: var(--muted);
-      display: none;
-    }
-    @media (min-width: 960px) {
-      .hint { display: inline; }
-    }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 var(--sans);
+  -webkit-text-size-adjust: 100%;
+  overflow: hidden;
+}
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    button, .nav-link {
-      appearance: none;
-      font-family: var(--sans);
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text);
-      background: #1f2736;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 10px;
-      cursor: pointer;
-      text-decoration: none;
-    }
-    button:hover:not(:disabled), .nav-link:hover {
-      background: #283347;
-    }
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+/* Full-width layout keeps the HiDPI canvas aligned to exact device pixels */
+.app {
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+}
 
-    #stage {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-      background: #d8dee9;
-    }
-    #world-canvas {
-      display: block;
-      outline: none;
-      touch-action: none;
-    }
-    #overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      background: rgba(15, 18, 24, 0.86);
-      color: var(--text);
-      font-size: 14px;
-      z-index: 5;
-    }
-    #overlay.hidden { display: none; }
+/* header */
+.top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 9px 0 8px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: inherit;
+  text-decoration: none;
+}
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -.03em;
+}
+.brand h1 { margin: 0; font-size: 16.5px; font-weight: 680; letter-spacing: -.015em; line-height: 1; }
+.top .grow { flex: 1; min-width: 0; }
 
-    #console-drawer {
-      display: none;
-      flex-direction: column;
-      height: 190px;
-      background: #0a0d12;
-      border-top: 1px solid var(--border);
-    }
-    #console-drawer.open { display: flex; }
-    #console-log {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px 12px;
-      font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.4;
-      white-space: pre-wrap;
-    }
-    #console-bar {
-      display: flex;
-      gap: 6px;
-      padding: 6px 10px;
-      border-top: 1px solid var(--border);
-      background: var(--panel);
-    }
-    #console-input {
-      flex: 1;
-      background: #10151f;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 5px 8px;
-      font-family: var(--mono);
-      font-size: 12px;
-    }
-  </style>
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.toolbar .sep { width: 1px; height: 20px; margin: 0 3px; background: var(--border); }
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 520;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color .12s, border-color .12s;
+}
+.btn:hover:not(:disabled) { background: var(--surface-2); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn.ghost { border-color: transparent; background: none; }
+.btn.ghost:hover:not(:disabled) { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+.btn.danger svg { color: var(--bad); }
+.btn.console { border-color: var(--accent); color: var(--accent); }
+.btn.console:hover { background: var(--accent-soft); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 4px 11px 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.pill[data-state="running"] .dot { background: var(--ok); }
+.pill[data-state="running"] { color: var(--text); }
+.pill[data-state="busy"] .dot { background: var(--busy); animation: pulse 1s ease-in-out infinite; }
+.pill[data-state="saving"] .dot { background: var(--saving); animation: pulse 1s ease-in-out infinite; }
+.pill[data-state="loading"] .dot, .pill[data-state="starting"] .dot { background: var(--wait); animation: pulse 1s ease-in-out infinite; }
+.pill[data-state="exited"] .dot, .pill[data-state="error"] .dot { background: var(--bad); }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .pill .dot { animation: none !important; } }
+
+/* the Morphic stage (no padding so clientWidth/clientHeight match canvas exactly) */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--stage);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+#world-canvas {
+  display: block;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--stage);
+  z-index: 5;
+}
+.overlay.hidden { display: none; }
+.loading {
+  width: min(380px, 100%);
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.loading p { margin: 0 0 6px; font-size: 14px; font-weight: 560; color: var(--text); overflow-wrap: anywhere; }
+.loading .sub { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); min-height: 1.3em; }
+.loading .track { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.loading .fill { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--accent); transition: width .15s; }
+.loading .track.indefinite .fill { width: 32%; animation: slide 1.2s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .loading .track.indefinite .fill { animation: none; width: 100%; opacity: .5; } }
+
+.notice {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--float);
+  color: var(--text);
+  font-size: 13.5px;
+}
+.notice span { flex: 1; min-width: 12ch; overflow-wrap: anywhere; }
+.notice .btn { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+
+#console-drawer {
+  display: none;
+  flex-direction: column;
+  height: 185px;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--term-bg);
+  overflow: hidden;
+}
+#console-drawer.open { display: flex; }
+#console-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  font: 12px/1.45 var(--mono);
+  color: var(--term-fg);
+  white-space: pre-wrap;
+}
+#console-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+#console-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--term-bg);
+  color: var(--term-fg);
+  font: 12.5px/1.4 var(--mono);
+}
+#console-input:focus { outline: none; border-color: var(--accent); }
+
+.foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 5px 2px 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+.foot strong { color: var(--text); font-weight: 560; }
+
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--scrim);
+  pointer-events: none;
+}
+.drop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(420px, 100%);
+  padding: 26px 22px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--float);
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+.drop-card svg { width: 30px; height: 30px; color: var(--accent); }
+.drop-card p { margin: 0; }
+.drop-card strong { display: block; color: var(--text); font-size: 15px; font-weight: 600; }
+
+@media (max-width: 1265px) {
+  .toolbar .label { display: none; }
+  .toolbar .btn { padding: 0 9px; }
+}
+@media (max-width: 840px) {
+  .foot .mouse-hint { display: none; }
+  .top .label { display: none; }
+  .top .btn { padding: 0 9px; }
+}
+@media (max-width: 700px) {
+  .toolbar { order: 3; flex: 1 1 100%; }
+}
+@media (max-width: 380px) {
+  .top { gap: 4px 6px; }
+  .toolbar { gap: 2px; }
+  .toolbar .btn, .top .btn { padding: 0 7px; min-height: 32px; }
+}
+@media (hover: none) {
+  .btn { min-height: 38px; }
+}
+</style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>Self Morphic World</h1>
-      <span class="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Initializing</span></span>
-      <span class="hint">Left: Select/Drag · Middle (or Alt+Click): Menu · Right (or Ctrl+Click): Carpet/Meta</span>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="./world.html" title="Self Morphic World">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <h1>Self</h1>
+    </a>
+    <div class="toolbar" role="toolbar" aria-label="World controls">
+      <button class="btn ghost danger" id="btn-stop" type="button" aria-label="Stop" title="Interrupt the active Self process" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="label">Stop</span>
+      </button>
+      <button class="btn ghost" id="btn-save" type="button" aria-label="Save" title="Save the snapshot to this browser" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/></svg><span class="label">Save</span>
+      </button>
+      <button class="btn ghost" id="btn-save-as" type="button" aria-label="Save as" title="Save a new named copy in this browser" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l3 3v5"/><path d="M5 3v16a2 2 0 0 0 2 2h5"/><path d="M8 3v5h6V3"/><path d="M18 14v7M14.5 17.5h7"/></svg><span class="label">Save as…</span>
+      </button>
+      <button class="btn ghost" id="btn-download" type="button" aria-label="Download" title="Save and download a .snap file" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span class="label">Download</span>
+      </button>
+      <button class="btn ghost" id="btn-open" type="button" aria-label="Open snapshot" title="Open a local .snap or .snap.gz file (or drop it on the page)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V6a2 2 0 0 1 2-2h3.5l2 2H18a2 2 0 0 1 2 2v3"/><path d="M4 20h14.4a1.5 1.5 0 0 0 1.4-1l2.1-6.4a1.2 1.2 0 0 0-1.1-1.6H7.7a1.5 1.5 0 0 0-1.4 1z"/></svg><span class="label">Open</span>
+      </button>
+      <button class="btn ghost" id="btn-filein" type="button" aria-label="File in" title="File in a Self source script (.self)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15l3-3 3 3"/></svg><span class="label">File in</span>
+      </button>
+      <button class="btn ghost" id="btn-snapshots" type="button" aria-label="Snapshots" aria-haspopup="dialog" title="Browse fresh snapshots and snapshots saved in this browser">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="label">Snapshots</span>
+      </button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="btn ghost" id="btn-drawer" type="button" aria-label="Transcript" title="Toggle the VM console drawer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span class="label">Transcript</span>
+      </button>
+      <button class="btn ghost" id="btn-theme" type="button" aria-label="Theme: System" title="Theme: follow the system">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg><span class="label" id="theme-label">System</span>
+      </button>
     </div>
-    <div class="toolbar">
-      <button id="btn-console">Console</button>
-      <button id="btn-save" disabled>Save Snapshot</button>
-      <button id="btn-download" disabled>Download .snap</button>
-      <button id="btn-reset">Reset</button>
-      <a class="nav-link" href="./index.html">← Console REPL</a>
-    </div>
+    <span class="grow"></span>
+    <a class="btn console" id="link-console" href="./index.html" title="Open the Console REPL">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span class="label">Console</span>
+    </a>
+    <span id="status" class="pill" data-state="loading">
+      <span class="dot" aria-hidden="true"></span><span id="status-text">Loading</span>
+    </span>
+    <span id="status-live" class="sr-only" role="status" aria-live="polite"></span>
   </header>
 
-  <div id="stage">
-    <canvas id="world-canvas" tabindex="0"></canvas>
-    <div id="overlay">
-      <div id="overlay-title">Loading Self Morphic World…</div>
-      <div id="overlay-sub" style="color:#8b97ad;font-size:12px;"></div>
+  <main class="stage" id="stage">
+    <canvas id="world-canvas" tabindex="0" aria-label="The Self Morphic world"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="loading" role="progressbar" aria-label="Loading Self Morphic World" aria-valuemin="0" aria-valuemax="100">
+        <p id="overlay-title">Loading Self Morphic World…</p>
+        <p class="sub" id="overlay-sub"></p>
+        <div class="track indefinite" id="track"><span class="fill" id="fill"></span></div>
+      </div>
     </div>
-  </div>
+    <div class="notice" id="notice" role="status" hidden>
+      <span id="notice-text"></span>
+      <button class="btn primary" id="notice-action" type="button" hidden></button>
+      <button class="btn" id="notice-alt" type="button" hidden></button>
+      <button class="btn ghost" id="notice-close" type="button" aria-label="Dismiss">✕</button>
+    </div>
+  </main>
 
-  <section id="console-drawer">
+  <section id="console-drawer" aria-label="VM Console">
     <div id="console-log"></div>
     <div id="console-bar">
       <input id="console-input" type="text" placeholder="Evaluate Self expression (Enter to run)…">
-      <button id="btn-eval">Run</button>
+      <button class="btn primary" id="btn-eval" type="button">Run</button>
     </div>
   </section>
 
-  <script type="module" src="./world.js"></script>
+  <footer class="foot">
+    <span>Snapshot: <strong id="active-slot-name">Loading…</strong></span>
+    <span class="mouse-hint">Left: Select/Drag · Middle (or Alt+Click): Menu · Right (or Ctrl+Click): Meta</span>
+  </footer>
+</div>
+
+<div class="drop" id="drop" hidden aria-hidden="true">
+  <div class="drop-card">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6a2 2 0 0 1 2-2h3.5l2 2H18a2 2 0 0 1 2 2v3"/><path d="M4 20h14.4a1.5 1.5 0 0 0 1.4-1l2.1-6.4a1.2 1.2 0 0 0-1.1-1.6H7.7a1.5 1.5 0 0 0-1.4 1z"/></svg>
+    <p><strong>Drop to open or file in</strong>a Self Morphic .snap / .snap.gz snapshot or .self script</p>
+  </div>
+</div>
+
+<input type="file" id="file-open-snap" accept=".snap,.gz" hidden>
+<input type="file" id="file-in-self" accept=".self,.txt" multiple hidden>
+
+<noscript><p style="padding:16px">This page needs JavaScript and WebAssembly.</p></noscript>
+<script type="module" src="./world.js?v=@BUILD@"></script>
 </body>
 </html>
