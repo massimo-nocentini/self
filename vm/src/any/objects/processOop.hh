@@ -13,6 +13,9 @@
 // of all live activation mirrors for the process.
 
 class processOopClass: public slotsOopClass {
+# if TARGET_ARCH == WASM_ARCH
+  friend class WasmInterp;
+# endif
  protected:
   Process*  _process;
   vframeOop _vframeList;

@@ -10,5 +10,6 @@
 *.xcuserstate
 *.OLD
 build/
+build-wasm*/
 objects/glue/test*
 

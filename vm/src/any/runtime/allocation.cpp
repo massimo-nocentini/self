@@ -318,6 +318,13 @@ static inline int32 true_size_of_malloced_obj(int32* p) {
   return (int32)sallocx(p, 0);	/* ask jemalloc */
 }
 
+#elif TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+
+static inline int32 true_size_of_malloced_obj(int32* p) {
+  Unused(p);
+  return 0;
+}
+
 #else
 
 static int32 true_size_of_malloced_obj(int32* p) {

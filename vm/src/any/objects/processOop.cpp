@@ -54,6 +54,9 @@ oop processOopClass::AbortProcess_prim(void *FH) {
   }
   preserved pres(this);
   proc->abort();
+# if TARGET_ARCH == WASM_ARCH
+  if (proc == currentProcess) return pres.value;
+# endif
   if (proc->state == defunct) fatal("process already deleted");
   delete proc;
   return pres.value;

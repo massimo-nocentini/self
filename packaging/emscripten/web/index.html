@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self Language — WebAssembly Console</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --panel: #161b24;
+      --border: #283042;
+      --text: #e6ecf5;
+      --muted: #8b97ad;
+      --accent: #5ba4ff;
+      --accent-hover: #7bb8ff;
+      --danger: #f06a6a;
+      --ok: #46c88a;
+      --warn: #e9b949;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-right: auto;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1f2736;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #111620;
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.ready { background: var(--ok); }
+    .dot.error { background: var(--danger); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    button, .nav-link {
+      appearance: none;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text);
+      background: #1f2736;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    button:hover:not(:disabled), .nav-link:hover {
+      background: #283347;
+      border-color: #3c4a66;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: #1f3b66;
+      border-color: #3362a6;
+      color: #eaf2ff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #284c82;
+    }
+    button.danger {
+      background: #3d1d22;
+      border-color: #6e2d36;
+      color: #ffd7dc;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #52252c;
+    }
+    .nav-link.world-link {
+      background: #1b362b;
+      border-color: #2c624d;
+      color: #d6f7e7;
+    }
+    .nav-link.world-link:hover {
+      background: #224638;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 12px 14px;
+      gap: 10px;
+    }
+    #terminal {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: #0a0d12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .chunk-err { color: #ff9c9c; }
+    .chunk-sys { color: #8ab4f8; }
+    .chunk-echo { color: #9ee0b8; }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #18202e;
+      border: 1px solid var(--border);
+      color: #c7d4ea;
+      cursor: pointer;
+    }
+    .chip:hover {
+      background: #232f44;
+      color: #fff;
+    }
+
+    .composer {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    #input {
+      flex: 1;
+      min-height: 54px;
+      max-height: 180px;
+      resize: vertical;
+      background: #10151f;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.4;
+      outline: none;
+    }
+    #input:focus {
+      border-color: var(--accent);
+    }
+    .composer-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 96px;
+    }
+    .composer-actions button {
+      flex: 1;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Self WebAssembly</h1>
+      <span class="badge" id="build-badge">loading…</span>
+      <span class="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Initializing</span></span>
+    </div>
+    <div class="toolbar">
+      <button id="btn-save" disabled title="Write snapshot into browser IndexedDB">Save Snapshot</button>
+      <button id="btn-download" disabled title="Save and download .snap file">Download .snap</button>
+      <button id="btn-open" title="Load a local .snap file">Open .snap</button>
+      <button id="btn-filein" disabled title="File in a local .self script">File-in .self</button>
+      <button id="btn-reset" title="Discard saved snapshot and reload stock Self-core.snap">Reset</button>
+      <a class="nav-link world-link" id="link-world" href="./world.html">Morphic World →</a>
+    </div>
+  </header>
+
+  <main>
+    <div id="terminal" aria-live="polite"></div>
+
+    <div class="examples">
+      <span>Try:</span>
+      <button class="chip" data-expr="3 + 4">3 + 4</button>
+      <button class="chip" data-expr="100 factorial">100 factorial</button>
+      <button class="chip" data-expr="(| x = 6. y = 7. product = ( x * y ) |) product">prototype object</button>
+      <button class="chip" data-expr="[ | s. r | s: semaphore copyCount: 0 Capacity: 1. r: 0. (process copySend: (message copy receiver: [r: 42. s signal] Selector: 'value')) resume. s wait. r ] value">concurrency</button>
+      <button class="chip" data-expr="tests runSelfSuite">tests runSelfSuite</button>
+      <button class="chip" data-expr="_Verify">_Verify</button>
+    </div>
+
+    <div class="composer">
+      <textarea id="input" placeholder="Enter Self expression… (Enter to run, Shift+Enter for newline, ↑/↓ history, Esc to interrupt)" spellcheck="false"></textarea>
+      <div class="composer-actions">
+        <button id="btn-run" class="primary" disabled>Run ↵</button>
+        <button id="btn-stop" class="danger" disabled title="Send SIGINT to running Self process (Esc)">Stop</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span id="footer-info">Cooperative single-threaded WebAssembly (no COOP/COEP required)</span>
+    <span id="storage-info">Storage: checking…</span>
+  </footer>
+
+  <input type="file" id="file-open-snap" class="hidden-input" accept=".snap">
+  <input type="file" id="file-in-self" class="hidden-input" accept=".self,.txt">
+
+  <script type="module" src="./page.js"></script>
+</body>
+</html>

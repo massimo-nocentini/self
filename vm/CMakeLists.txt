@@ -73,26 +73,43 @@ include(makeDeps)
 include(setupVmDate)
 list(APPEND SRC ${SRC_VMDATE})
 
-# pre-compiled headers. (not for Xcode, has its own way)
-if(NOT CMAKE_GENERATOR MATCHES Xcode)
+# pre-compiled headers. (not for Xcode, has its own way; skip .gch on Emscripten)
+if(NOT CMAKE_GENERATOR MATCHES Xcode AND NOT EMSCRIPTEN)
   add_pch_rule(${SELF_PREFIX_HEADER} SRC)
 endif()
 
-## setup the acutal executable.
+## setup the actual executable(s).
 #
-add_executable(${PROJECT_NAME} ${GUI_TYPE} ${SRC})
-add_dependencies(${PROJECT_NAME} create_vmDate)
+if(EMSCRIPTEN)
+  # Compile all VM sources once into an OBJECT library and link both Node and Web targets.
+  add_library(SelfObj OBJECT ${SRC})
+  add_dependencies(create_vmDate generate_incls)
+  add_dependencies(SelfObj create_vmDate generate_incls)
+  include_prefix_header(SelfObj ${SELF_PREFIX_HEADER})
+  setup_target(SelfObj)
 
+  add_executable(${PROJECT_NAME} $<TARGET_OBJECTS:SelfObj>)
+  add_dependencies(${PROJECT_NAME} SelfObj)
+  target_link_libraries(${PROJECT_NAME} ${EXTRA_LIBRARIES} ${3RD_PARTY_LIBS})
+  setup_target(${PROJECT_NAME})
 
+  add_executable(SelfWeb $<TARGET_OBJECTS:SelfObj>)
+  add_dependencies(SelfWeb SelfObj)
+  target_link_libraries(SelfWeb ${EXTRA_LIBRARIES} ${3RD_PARTY_LIBS})
+  setup_target(SelfWeb)
+else()
+  add_executable(${PROJECT_NAME} ${GUI_TYPE} ${SRC})
+  add_dependencies(create_vmDate generate_incls)
+  add_dependencies(${PROJECT_NAME} create_vmDate generate_incls)
 
-# setup prefix-header for target
+  # setup prefix-header for target
+  include_prefix_header(${PROJECT_NAME} ${SELF_PREFIX_HEADER})
 
-include_prefix_header(${PROJECT_NAME} ${SELF_PREFIX_HEADER})
+  # setup linked libraries for target
+  target_link_libraries(${PROJECT_NAME} ${EXTRA_LIBRARIES} ${3RD_PARTY_LIBS})
 
-# setup linked libraries for target
-target_link_libraries(${PROJECT_NAME} ${EXTRA_LIBRARIES} ${3RD_PARTY_LIBS})
-
-# setup target-specific definitions
-setup_target(${PROJECT_NAME})
+  # setup target-specific definitions
+  setup_target(${PROJECT_NAME})
+endif()
 
 configure_end()

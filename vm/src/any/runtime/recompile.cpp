@@ -18,7 +18,11 @@ static const fint TicksPerSec = 50;
 
 static SlidingAverage* compileAvg;
 static void compileAvgTracker() {
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   compileAvg->add(activeCompiler ? 100 / TicksPerSec : 0);
+# else
+  compileAvg->add(0);
+# endif
 }
 
 void recompile_init() {
@@ -2066,8 +2070,9 @@ oop get_compile_counts_prim(oop) {
 
 
 oop get_recompile_limits_prim(oop) {
-  objVectorOop res = Memory->objVectorObj->cloneSize(nstages - 1);
-  for (fint i = 0; i < nstages - 1; i++) {
+  fint n = nstages > 0 ? nstages - 1 : 0;
+  objVectorOop res = Memory->objVectorObj->cloneSize(n);
+  for (fint i = 0; i < n; i++) {
     res->obj_at_put(i, as_smiOop(recompileLimits[i]), false);
   }
   return res;

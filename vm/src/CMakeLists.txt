@@ -667,6 +667,45 @@ set(SRC_sparc
   sparc/zone/trapdoors_sparc.hh
 )
 
+set(SRC_wasm
+  wasm/asm/asm_inline_wasm.hh
+  wasm/asm/fields_wasm.hh
+  wasm/asm/regs_wasm.cpp
+  wasm/asm/regs_wasm.hh
+  wasm/fast_compiler/codeGen_inline_wasm.hh
+  wasm/interpreter/wasm_interp.cpp
+  wasm/interpreter/wasm_interp.hh
+  wasm/memory/search_wasm.hh
+  wasm/os/emscriptenMain.cpp
+  wasm/os/itimer_wasm.cpp
+  wasm/os/memory_wasm.cpp
+  wasm/os/sig_wasm.cpp
+  wasm/os/signalBlocker_wasm.cpp
+  wasm/os/termcap_wasm.cpp
+  wasm/prims/asmPrims_wasm.cpp
+  wasm/prims/prim_table_arch_wasm.hh
+  wasm/prims/prim_trampoline_wasm.hh
+  wasm/prims/webDisplayPrims.cpp
+  wasm/runtime/asmDefs_gcc_wasm.hh
+  wasm/runtime/conversion_wasm.hh
+  wasm/runtime/framePieces_wasm.cpp
+  wasm/runtime/framePieces_wasm.hh
+  wasm/runtime/frame_format_wasm.cpp
+  wasm/runtime/frame_format_wasm.hh
+  wasm/runtime/frame_iterator_wasm.cpp
+  wasm/runtime/frame_iterator_wasm.hh
+  wasm/runtime/frame_wasm.cpp
+  wasm/runtime/frame_wasm.hh
+  wasm/runtime/interruptedCtx_wasm.cpp
+  wasm/runtime/interruptedCtx_wasm.hh
+  wasm/runtime/registerLocator_wasm.cpp
+  wasm/runtime/registerLocator_wasm.hh
+  wasm/runtime/runtime_wasm.cpp
+  wasm/runtime/runtime_wasm.hh
+  wasm/runtime/vframe_wasm.cpp
+  wasm/zone/trapdoors_wasm.hh
+)
+
 # inlcude platform files
 list(APPEND SRC_src ${SRC_${platform_processor}})
 
@@ -704,6 +743,13 @@ set(SRC_unix
 
 # include unix files
 if(UNIX)
+  if(EMSCRIPTEN)
+    list(REMOVE_ITEM SRC_unix
+      unix/os/itimer_unix.cpp
+      unix/os/sig_unix.cpp
+      unix/os/signalBlocker_unix.cpp
+    )
+  endif()
   list(APPEND SRC_src ${SRC_unix})
 endif(UNIX)
 

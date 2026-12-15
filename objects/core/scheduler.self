@@ -504,6 +504,26 @@ Shouldn\'t be called by the user.\x7fModuleInfo: Module: scheduler InitialConten
              n.
              schedKill = -1.
             | 
+            host osName == 'emscripten' ifTrue: [ | target <- nil |
+                target: prompt activeEvalProcess.
+                (target isNil || [target isAlive not]) ifTrue: [
+                    target: nil.
+                    (currentProcess isNil not && [currentProcess isAlive] &&
+                     [currentProcess != schedulerProcess] &&
+                     [currentProcess != prompt inputLoopProcess] &&
+                     [(currentProcess causeOfBirth isPrefixOf: 'UI2') not]) ifTrue: [
+                        target: currentProcess.
+                    ].
+                ].
+                target ifNotNil: [
+                    interruptMsg: ('Interrupted process ', target objectID, '.').
+                    target abort: 'user interrupt'.
+                ] IfNil: [
+                    interruptMsg: 'Interrupted (no active runnable process).'.
+                ].
+                prompt notify.
+                ^ false.
+            ].
             '\n' print.
             printIndent. interruptBanner printLine.
             printQueues.

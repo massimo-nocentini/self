@@ -43,6 +43,7 @@
 # define  M68K_ARCH 2 /* No longer supported */
 # define   PPC_ARCH 3 /* No longer supported, but may bring back sometime */
 # define  I386_ARCH 4
+# define  WASM_ARCH 5
 
 # define  UNIX_FAMILY 1
 # define MACOS_FAMILY 2 /* No longer supported */
@@ -55,6 +56,7 @@
 # define          LINUX_VERSION 6 // Ubuntu
 # define         NETBSD_VERSION 7
 # define        FREEBSD_VERSION 8
+# define     EMSCRIPTEN_VERSION 9
 
 # define         CC_COMPILER 1
 # define        GCC_COMPILER 2

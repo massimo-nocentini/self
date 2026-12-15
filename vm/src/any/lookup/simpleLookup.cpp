@@ -51,12 +51,14 @@ simpleLookup::simpleLookup(LookupType type,
 
   deps = dps;
   adeps = adps;
+  saw_assignable_parent = false;
 }
 
 
 void simpleLookup::add_asg_parent_dependency( objectLookupTarget* otarg,
                                               objectLookupTarget* ntarg,
                                               slotDesc* sd) {
+  saw_assignable_parent = true;
   if ( adeps == NULL ) return;
   
   if (otarg->links == EMPTY)  adeps->add(otarg);
@@ -238,6 +240,9 @@ bool simpleLookup::parentsLookup(lookupTarget* target) {
   FOR_EACH_SLOTDESC(target->map(), s) {
     if (! s->is_parent()) {
       continue;
+    }
+    if (! s->is_map_slot()) {
+      saw_assignable_parent = true;
     }
 
     target->add_dependency(s, this);    // record a dependency

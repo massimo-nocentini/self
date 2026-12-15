@@ -10,7 +10,7 @@
 oop sneaky_method_argument_to_interpret;
 
 
-inline frame* interpreter::block_scope_or_NLR_target() {
+frame* interpreter::block_scope_or_NLR_target() {
   return _block_scope_or_NLR_target 
     ?  _block_scope_or_NLR_target
     :  _block_scope_or_NLR_target
@@ -33,13 +33,13 @@ void InterpreterLookup_cont( simpleLookup *L, int32 arg_count) {
 }
 
 
-inline interpreter::interpreter( oop rcv,
-                                 oop sel,
-                                 oop del,
-                                 oop meth,
-                                 oop _mh,
-                                 oop* _args,
-                                 int32 _nargs)
+interpreter::interpreter( oop rcv,
+                          oop sel,
+                          oop del,
+                          oop meth,
+                          oop _mh,
+                          oop* _args,
+                          int32 _nargs)
 : abstract_interpreter(meth) {
   
   assert( meth->is_method_like()  &&  !meth->is_assignment(),
@@ -90,9 +90,9 @@ inline interpreter::interpreter( oop rcv,
 }
 
 
-inline int32 interpreter::length_cloned_blocks() { return mi.length_literals; }
+int32 interpreter::length_cloned_blocks() { return mi.length_literals; }
 
-inline void  interpreter::set_cloned_blocks(void* p) { 
+void  interpreter::set_cloned_blocks(void* p) { 
   cloned_blocks= (oop*)p; 
   for (int32 i = 0;  i < length_cloned_blocks();  ++i)   
     cloned_blocks[i] = NULL;
@@ -101,10 +101,10 @@ inline void  interpreter::set_cloned_blocks(void* p) {
 
 // code length is good guess for stack size
 
-inline void  interpreter::set_stack(void* p) { stack= (oop*)p; }
+void  interpreter::set_stack(void* p) { stack= (oop*)p; }
 
 
-inline void interpreter::set_locals(void* p) {
+void interpreter::set_locals(void* p) {
   locals = (oop*)p;
   { // macro FOR_EACH_SLOTDESC needs the new C-scope ({})
     FOR_EACH_SLOTDESC(mi.map(), sd) {
@@ -116,6 +116,7 @@ inline void interpreter::set_locals(void* p) {
 }
   
 
+# if TARGET_ARCH != WASM_ARCH
 // top-level interpreter routine
 // Note: callers must arrange for _args to be scavenged, etc
 
@@ -136,6 +137,7 @@ oop interpret( oop rcv,
   ((interpreter*)save1Arg(&interp))->interpret_method();
   return interp.top();
 }
+# endif // TARGET_ARCH != WASM_ARCH
 
 
 void interpreter::setup_for_method() {
@@ -230,13 +232,13 @@ void interpreter::do_BRANCH_INDEXED_CODE() {
     return;
   objVectorOop v= get_branch_vector();
   int32 index= smiOop(p)->value();
-  if ( 0 <= index  &&  index <= v->length())
+  if ( 0 <= index  &&  index < v->length())
     ;
   else
     return;
   
   oop npco= v->obj_at(index);
-  pc = smiOop(v->obj_at(smiOop(npco)->value()))->value();
+  pc = smiOop(npco)->value();
 }
  
  

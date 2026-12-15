@@ -1,0 +1,97 @@
+name: WebAssembly & GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EMSDK_VERSION: '6.0.10'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Cache Emscripten SDK
+        id: cache-emsdk
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/emsdk
+          key: emsdk-${{ runner.os }}-${{ runner.arch }}-${{ env.EMSDK_VERSION }}
+
+      - name: Install Emscripten SDK
+        if: steps.cache-emsdk.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          rm -rf "$RUNNER_TEMP/emsdk"
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Configure Emscripten environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          test -n "${EMSDK:-}"
+          test -x "${EMSDK_NODE:-}"
+          NODE_BIN_DIR="$(dirname "$EMSDK_NODE")"
+          {
+            echo "EMSDK=$EMSDK"
+            echo "EMSDK_NODE=$EMSDK_NODE"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$NODE_BIN_DIR"
+            echo "$EMSDK/upstream/emscripten"
+            echo "$EMSDK"
+          } >> "$GITHUB_PATH"
+          PATH="$NODE_BIN_DIR:$PATH" node --version
+          emcc --version
+
+      - name: Build Self WebAssembly VM (Node & Web)
+        timeout-minutes: 20
+        run: make wasm
+
+      - name: Build Self Core and Morphic Snapshots
+        timeout-minutes: 20
+        run: |
+          make wasm-core-snap
+          make wasm-morphic-snap
+
+      - name: Run WebAssembly Verification Lanes
+        timeout-minutes: 20
+        run: make wasm-check
+
+      - name: Upload GitHub Pages artifact
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build-wasm/web
+
+  pages:
+    needs: wasm
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

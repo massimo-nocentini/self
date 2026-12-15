@@ -17,9 +17,14 @@ if(SELF_X11)
     endif()
 endif()
 
+if(NOT EMSCRIPTEN)
+  list(APPEND _defines
+    FAST_COMPILER
+    SIC_COMPILER
+  )
+endif()
+
 list(APPEND _defines
-  FAST_COMPILER
-  SIC_COMPILER
   NATIVE_ARCH=${platform_processor}
   ${DYNAMIC}
 )
@@ -40,11 +45,16 @@ list(APPEND _flags
   -fvisibility=default
   -fno-delete-null-pointer-checks	# NB: critical
   -fno-exceptions
-  -fno-omit-frame-pointer		# frames are inspected (NB: critical)
-  -fno-stack-protector			# frames are inspected
   -fno-strict-aliasing			# compilers used to be less opinionated
   -fno-threadsafe-statics
 )
+
+if(NOT EMSCRIPTEN)
+  list(APPEND _flags
+    -fno-omit-frame-pointer		# frames are inspected (NB: critical)
+    -fno-stack-protector			# frames are inspected
+  )
+endif()
 
 if("${platform_processor}" STREQUAL "sparc")
   # XXX: VM stack walker(s) seems to get confused.  I haven't properly
@@ -67,7 +77,7 @@ endif()
 #
 # setup all warning flags
 #
-if (clang)
+if (clang AND NOT EMSCRIPTEN)
   list(APPEND _flags -Wabi)
 elseif(gcc)
   if (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 8.0)

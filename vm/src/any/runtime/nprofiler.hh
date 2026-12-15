@@ -12,7 +12,8 @@
 # if TARGET_OS_VERSION == MACOSX_VERSION \
   || TARGET_OS_VERSION ==  LINUX_VERSION \
   || TARGET_OS_VERSION == NETBSD_VERSION \
-  || TARGET_OS_VERSION == FREEBSD_VERSION
+  || TARGET_OS_VERSION == FREEBSD_VERSION \
+  || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   # define TARGET_OS_VERSION_FOR_NPROF_TIMER  SOLARIS_VERSION  
 # else
   # define TARGET_OS_VERSION_FOR_NPROF_TIMER  TARGET_OS_VERSION
@@ -358,7 +359,7 @@ class Profiler : public CHeapObj {
    inline void gc_mark_contents() {}
    inline void gc_unmark_contents() {}
    inline void switch_pointers(oop , oop ) {}
-   inline void verify() {}
+   inline bool verify() { return true; }
 
    inline void convert_nmethod_information() {}
 
@@ -453,19 +454,6 @@ class BlockProfilerTicks : StackObj {
 };
 
 # else
-
-class Profiler: public CHeapObj {
- public:
- void suspend() {};
- void resume()  {};
-
- // memory functions  
- void scavenge_contents() {}
- void gc_mark_contents() {}
- void gc_unmark_contents() {}
- void switch_pointers(oop from, oop to) { Unused(from); Unused(to); }
- void verify();
-};
 
 class BlockProfilerTicks: public StackObj {
  public:

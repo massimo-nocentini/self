@@ -25,9 +25,10 @@ void InterruptedContext::must_be_in_self_thread() {
 
 
 bool InterruptedContext::forwarded_to_self_thread(int sig) {
-#if TARGET_OS_VERSION == NETBSD_VERSION
+#if TARGET_OS_VERSION == NETBSD_VERSION || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   // This branch is really "if not linked with pthreads".
   // NetBSD libc provides a stub for pthread_self().
+  Unused(sig);
   must_be_in_self_thread();
   return false;
 #else
@@ -41,5 +42,17 @@ bool InterruptedContext::forwarded_to_self_thread(int sig) {
 }
 
 
-bool InterruptedContext::in_read_trap()  { return  in_system_trap()  &&  system_trap() == SYS_read;  }
-bool InterruptedContext::in_write_trap() { return  in_system_trap()  &&  system_trap() == SYS_write; }
+bool InterruptedContext::in_read_trap()  {
+#if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  return false;
+#else
+  return in_system_trap() && system_trap() == SYS_read;
+#endif
+}
+bool InterruptedContext::in_write_trap() {
+#if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  return false;
+#else
+  return in_system_trap() && system_trap() == SYS_write;
+#endif
+}

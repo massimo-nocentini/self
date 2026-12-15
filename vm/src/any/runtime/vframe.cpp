@@ -815,7 +815,11 @@ abstract_vframe* abstract_vframe::get_sender(bool skipC) {
   frame* f = skipC ? fr->selfSender() : fr->sender();
   if ( f == NULL  ||  !f->is_self_frame() )
     return NULL;
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   return  new_vframe(f, is_compiled() ? as_compiled()->reg_loc()->climb_to_frame(f) : NULL);
+# else
+  return  new_vframe(f, (RegisterLocator*)NULL);
+# endif
 }
 
 // factor out common case

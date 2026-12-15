@@ -2,18 +2,27 @@
 
 # sets ${SELF_PREFIX_HEADER}
 
-set(makeDeps makeDeps)
+set(SELF_MAKEDEPS_EXE "" CACHE FILEPATH "Prebuilt host makeDeps executable for cross-compiling")
+
 set(_orig_incldb ${SELF_BUILD_SUPPORT_DIR}/includeDB.in)
 set(_incl_parent_dir ${CMAKE_BINARY_DIR})
 set(_incl_dest_dir ${_incl_parent_dir}/incls)
 set(_incldb ${CMAKE_BINARY_DIR}/includeDB)
 
-
-set(SRC_makeDeps ${SELF_BUILD_SUPPORT_DIR}/makeDeps.cpp)
-
-add_executable(${makeDeps} ${SRC_makeDeps})
-setup_target(${makeDeps})
-set_target_properties(${makeDeps} PROPERTIES FOLDER "${SELF_HELPER_FOLDER}")
+if(SELF_MAKEDEPS_EXE)
+  set(_makeDeps_cmd ${SELF_MAKEDEPS_EXE})
+  set(_makeDeps_dep ${SELF_MAKEDEPS_EXE})
+elseif(CMAKE_CROSSCOMPILING)
+  message(FATAL_ERROR "Cross-compiling requires -DSELF_MAKEDEPS_EXE=/path/to/host/makeDeps")
+else()
+  set(makeDeps makeDeps)
+  set(SRC_makeDeps ${SELF_BUILD_SUPPORT_DIR}/makeDeps.cpp)
+  add_executable(${makeDeps} ${SRC_makeDeps})
+  setup_target(${makeDeps})
+  set_target_properties(${makeDeps} PROPERTIES FOLDER "${SELF_HELPER_FOLDER}")
+  set(_makeDeps_cmd $<TARGET_FILE:${makeDeps}>)
+  set(_makeDeps_dep ${makeDeps})
+endif()
 
 
 
@@ -58,7 +67,11 @@ set(_incl_threshold -${SELF_PREFIX_PREFIX_THRESHOLD})
 #
 add_custom_command(
   OUTPUT ${SELF_PREFIX_HEADER}
-  COMMAND mkdir -p ${_incl_dest_dir}
-  COMMAND ${makeDeps} ${_incl_threshold} ${_incldb}
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${_incl_dest_dir}
+  COMMAND ${_makeDeps_cmd} ${_incl_threshold} ${_incldb}
+  DEPENDS ${_incldb} ${_makeDeps_dep}
   WORKING_DIRECTORY ${_incl_parent_dir}
 )
+
+add_custom_target(generate_incls DEPENDS ${SELF_PREFIX_HEADER})
+set_target_properties(generate_incls PROPERTIES FOLDER "${SELF_HELPER_FOLDER}")

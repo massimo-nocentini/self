@@ -96,6 +96,14 @@ class Process: public CHeapObj {
   friend class Processes;
   friend class processOopClass;
   friend class vframeMirror;
+# if TARGET_ARCH == WASM_ARCH
+  friend class WasmInterp;
+ public:
+  void wasm_set_suspended_sp(char* sp) { suspendedSP = sp; }
+  oop  wasm_method() const             { return method; }
+  Process* wasm_aborter() const        { return aborter; }
+  void wasm_set_aborter(Process* p)    { aborter = p; }
+# endif
   
   Process(processOop p, int32 sSize, oop rcvr = NULL,
           stringOop sel = NULL, objVectorOop args = NULL);

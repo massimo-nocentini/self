@@ -612,5 +612,5 @@ nmethod* sendDesc::lookup_compile_and_backpatch( compilingLookup* L ) {
 }
 
 # else // defined(FAST_COMPILER) || defined(SIC_COMPILER)
-  void sendDesc::init() { }
+  // sendDesc is compiler-only
 # endif // defined(FAST_COMPILER) || defined(SIC_COMPILER)

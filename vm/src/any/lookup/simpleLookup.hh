@@ -46,6 +46,7 @@ class simpleLookup: public ResourceObj {
   // set to NULL for no tracking:
   dependencyList* deps;
   assignableDependencyList* adeps;
+  bool saw_assignable_parent;
 
   simpleLookup(LookupType l,
                oop rcvr,

@@ -39,6 +39,19 @@ bool fctProxyOopClass::verify() {
 # endif
 
 
+#if TARGET_ARCH == WASM_ARCH || !defined(DYNLINK_SUPPORTED)
+#define CALL_TEMPLATE(name, comma, declList, argList, nargs)                  \
+  inline oop fctProxyOopClass::name(declList) {                               \
+    if (!is_fctProxy())                                                       \
+      return ErrorCodes::vmString_prim_error(BADTYPEERROR);                   \
+    if (!is_live())                                                           \
+      return ErrorCodes::vmString_prim_error(DEADPROXYERROR);                 \
+    return ErrorCodes::vmString_prim_error(PRIMITIVEFAILEDERROR);             \
+  }                                                                           \
+                                                                              \
+  oop name(oop rcvr comma declList) {                                         \
+    return fctProxyOop(rcvr)->name(argList); }
+#else
 #define CALL_TEMPLATE(name, comma, declList, argList, nargs)                  \
   inline oop fctProxyOopClass::name(declList) {                               \
     if (!is_fctProxy())                                                       \
@@ -53,7 +66,8 @@ bool fctProxyOopClass::verify() {
   }                                                                           \
                                                                               \
   oop name(oop rcvr comma declList) {                                         \
-    return fctProxyOop(rcvr)->name(argList); }                                \
+    return fctProxyOop(rcvr)->name(argList); }
+#endif
 
 
 // what a hack
@@ -112,6 +126,14 @@ CALL_TEMPLATE(call10_prim, C,
               10)
 
 
+#if TARGET_ARCH == WASM_ARCH || !defined(DYNLINK_SUPPORTED)
+# define C_C_TEMPLATE(declList, argList)                                      \
+  oop fctProxyOopClass::declList {                                            \
+    if (!is_live())                                                           \
+      return ErrorCodes::vmString_prim_error(DEADPROXYERROR);                 \
+    return ErrorCodes::vmString_prim_error(PRIMITIVEFAILEDERROR);             \
+  }
+#else
 # define C_C_TEMPLATE(declList, argList)                                      \
   oop fctProxyOopClass::declList {                                            \
     if (!is_live())                                                           \
@@ -120,6 +142,7 @@ CALL_TEMPLATE(call10_prim, C,
     *(void**) res->bytes() =  (*get_pointer()) argList;                       \
     return res;                                                               \
   }
+#endif
 
 C_C_TEMPLATE(call_and_convert0(), ())
 C_C_TEMPLATE(call_and_convert1(void* a1), (a1))

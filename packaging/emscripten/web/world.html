@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self Language — Morphic World (WebAssembly)</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --panel: #161b24;
+      --border: #283042;
+      --text: #e6ecf5;
+      --muted: #8b97ad;
+      --ok: #46c88a;
+      --warn: #e9b949;
+      --danger: #f06a6a;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: auto;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 650;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #111620;
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.ready { background: var(--ok); }
+    .dot.error { background: var(--danger); }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: none;
+    }
+    @media (min-width: 960px) {
+      .hint { display: inline; }
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    button, .nav-link {
+      appearance: none;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      background: #1f2736;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover:not(:disabled), .nav-link:hover {
+      background: #283347;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      background: #c8d0dc;
+    }
+    #world-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(15, 18, 24, 0.86);
+      color: var(--text);
+      font-size: 14px;
+      z-index: 5;
+    }
+    #overlay.hidden { display: none; }
+
+    #console-drawer {
+      display: none;
+      flex-direction: column;
+      height: 190px;
+      background: #0a0d12;
+      border-top: 1px solid var(--border);
+    }
+    #console-drawer.open { display: flex; }
+    #console-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+    #console-bar {
+      display: flex;
+      gap: 6px;
+      padding: 6px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+    }
+    #console-input {
+      flex: 1;
+      background: #10151f;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Self Morphic World</h1>
+      <span class="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Initializing</span></span>
+      <span class="hint">Left: Select/Drag · Middle (or Alt+Click): Menu · Right (or Ctrl+Click): Carpet/Meta</span>
+    </div>
+    <div class="toolbar">
+      <button id="btn-console">Console</button>
+      <button id="btn-save" disabled>Save Snapshot</button>
+      <button id="btn-download" disabled>Download .snap</button>
+      <button id="btn-reset">Reset</button>
+      <a class="nav-link" href="./index.html">← Console REPL</a>
+    </div>
+  </header>
+
+  <div id="stage">
+    <canvas id="world-canvas" tabindex="0"></canvas>
+    <div id="overlay">
+      <div id="overlay-title">Loading Self Morphic World…</div>
+      <div id="overlay-sub" style="color:#8b97ad;font-size:12px;"></div>
+    </div>
+  </div>
+
+  <section id="console-drawer">
+    <div id="console-log"></div>
+    <div id="console-bar">
+      <input id="console-input" type="text" placeholder="Evaluate Self expression (Enter to run)…">
+      <button id="btn-eval">Run</button>
+    </div>
+  </section>
+
+  <script type="module" src="./world.js"></script>
+</body>
+</html>

@@ -28,6 +28,9 @@ enum ReturnPatchReason { not_patched, patched_for_profiling, patched };
 class interpreter: public abstract_interpreter {
   friend class interpreted_vframe; // needs mi.literals, etc
   friend class InterpreterIterator;
+# if TARGET_ARCH == WASM_ARCH
+  friend class WasmInterp;
+# endif
 
  public:
   // WARNING all oops here must appear in ITERATOR below
@@ -73,7 +76,7 @@ class interpreter: public abstract_interpreter {
  protected:
    frame* _block_scope_or_NLR_target;
    
-   inline frame* block_scope_or_NLR_target();
+   frame* block_scope_or_NLR_target();
 
  public:
   interpreter( oop rcv,
@@ -86,14 +89,14 @@ class interpreter: public abstract_interpreter {
 
   oop top() { return stack[sp-1]; }
   
-  inline int32 length_cloned_blocks();
-  inline void     set_cloned_blocks(void* p);
+  int32 length_cloned_blocks();
+  void     set_cloned_blocks(void* p);
 
   inline int32    length_stack() { return mi.length_codes; }
-  inline void     set_stack(void* p);
+  void     set_stack(void* p);
 
   inline int32 length_locals() { return _length_locals; }
-  inline void  set_locals(void* p);
+  void  set_locals(void* p);
 
                
   PrimDesc* current_primDesc; // for stack walking

@@ -169,6 +169,51 @@ asmDefs.hh                    macros.hh
 asmPrims_${platform_processor}.S             asmDefs.hh
 asmPrims_${platform_processor}.S             asmErrorCodes.hh
 
+asmPrims_wasm.cpp             errorCodes.hh
+asmPrims_wasm.cpp             oop_inline.hh
+asmPrims_wasm.cpp             smiOop.hh
+asmPrims_wasm.cpp             vmStrings.hh
+
+wasm_interp.cpp               abstract_interpreter_inline.hh
+wasm_interp.cpp               blockOop_inline.hh
+wasm_interp.cpp               byteCodes.hh
+wasm_interp.cpp               codeSlotsMap.hh
+wasm_interp.cpp               complexLookup.hh
+wasm_interp.cpp               debug.hh
+wasm_interp.cpp               errorCodes.hh
+wasm_interp.cpp               frame.hh
+wasm_interp.cpp               frame_format.hh
+wasm_interp.cpp               generation_inline.hh
+wasm_interp.cpp               interpreter.hh
+wasm_interp.cpp               itimer.hh
+wasm_interp.cpp               nlrSupport.hh
+wasm_interp.cpp               nprofiler.hh
+wasm_interp.cpp               objVectorOop.hh
+wasm_interp.cpp               oop_inline.hh
+wasm_interp.cpp               prim.hh
+wasm_interp.cpp               process.hh
+wasm_interp.cpp               processOop.hh
+wasm_interp.cpp               runtime.hh
+wasm_interp.cpp               shell.hh
+wasm_interp.cpp               sig.hh
+wasm_interp.cpp               simpleLookup_inline.hh
+wasm_interp.cpp               slotRef.hh
+wasm_interp.cpp               space_inline.hh
+wasm_interp.cpp               stringOop.hh
+wasm_interp.cpp               universe.hh
+wasm_interp.cpp               vframe.hh
+wasm_interp.cpp               vframeOop.hh
+wasm_interp.cpp               vmStrings.hh
+
+webDisplayPrims.cpp           byteVectorOop.hh
+webDisplayPrims.cpp           errorCodes.hh
+webDisplayPrims.cpp           floatOop.hh
+webDisplayPrims.cpp           objVectorOop.hh
+webDisplayPrims.cpp           os_includes.hh
+webDisplayPrims.cpp           sig.hh
+webDisplayPrims.cpp           smiOop.hh
+webDisplayPrims.cpp           universe.hh
+
 asm_${platform_processor}.cpp                abstract_interpreter_inline.hh
 asm_${platform_processor}.cpp                asm_inline.hh
 asm_${platform_processor}.cpp                fcompiler.hh

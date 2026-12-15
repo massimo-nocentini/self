@@ -70,11 +70,19 @@ Stack* frame::my_stack()   {
 }
 
 bool frame::is_compiled_self_frame() {
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   return Memory->code->contains(return_addr());
+# else
+  return false;
+# endif
 }
 
 bool frame::is_self_stub_frame() {
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   return Memory->code->sZone->contains(return_addr());
+# else
+  return false;
+# endif
 }
 
 bool frame::is_self_frame() {
@@ -131,10 +139,16 @@ int32 frame::frame_size() {
 // testers
 
 interpreter* frame::get_interpreter_of_block_scope() {
+# if TARGET_ARCH == WASM_ARCH
+  WasmFrame* wf = as_wasm_frame();
+  if (!wf || !wf->is_valid() || wf->kind != WASM_FRAME_SELF) return NULL;
+  return wasm_self_frame_interp(static_cast<WasmSelfFrame*>(wf));
+# else
   char* cep = c_entry_point();
   if (cep == NULL)  return NULL;
   Location loc = location_of_interpreter_of_block_scope( cep);
   return loc == IllegalLocation ? NULL : (interpreter*) *location_addr(loc);
+# endif
 }
 
 
@@ -332,6 +346,7 @@ objVectorOop frame::extract_outgoing_args(frame* sendeeOrNULL) {
 
 
 fint frame::outgoing_arg_count(frame* sendee) {
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   const bool traceOAC = false;
   // w/o rcvr
   // May return -1 of there is not even a receiver.
@@ -348,6 +363,10 @@ fint frame::outgoing_arg_count(frame* sendee) {
   else
     r = sd->arg_count();
   return r;
+# else
+  Unused(sendee);
+  return 0;
+# endif
 }
 
 
@@ -872,10 +891,14 @@ void frame::adjust_blocks_of_copied_frames( fint   nsenders,
 
 
 RegisterString frame::mask_if_present() {
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   if (!is_self_frame())  return 0;
   sendDesc* s = send_desc();
   // bottommost frame may have no sendDesc (uncommon trap etc.)
   return s == NULL  ?  0  :  s->mask();
+# else
+  return 0;
+# endif
 }
 
 bool frame::is_aligned() { 

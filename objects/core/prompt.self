@@ -94,6 +94,12 @@ is a sane default for perProcessGlobals prompt inputLoopProcess\x7fModuleInfo: C
         } | ) 
 
  bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'perProcessGlobals' -> 'prompt' -> () From: ( | {
+         'ModuleInfo: Module: prompt InitialContents: InitializeToExpression: (nil)\x7fVisibility: public'
+        
+         activeEvalProcess <- bootstrap stub -> 'globals' -> 'nil' -> ().
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'perProcessGlobals' -> 'prompt' -> () From: ( | {
          'ModuleInfo: Module: prompt InitialContents: InitializeToExpression: (traits prompt dummyInputLoopProcess)'
         
          inputLoopProcess <- bootstrap stub -> 'traits' -> 'prompt' -> 'dummyInputLoopProcess' -> ().
@@ -403,7 +409,8 @@ is a sane default for perProcessGlobals prompt inputLoopProcess\x7fModuleInfo: C
                 continuing: false.
                 ^ ''.  " can't continue input past & "
             ].
-            p waitForSuspension.
+            activeEvalProcess: p.
+            [ p waitForSuspension ] onReturn: [ | :r | activeEvalProcess: nil ].
             continuing: needToContinue needToContinue.
             continuing ifTrue: [
                  input: input, '\n'.

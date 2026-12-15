@@ -5,6 +5,9 @@
 
 # pragma implementation "process.hh"
 # include "_process.cpp.incl"
+# if TARGET_ARCH == WASM_ARCH
+#   include "wasm_interp.hh"
+# endif
 
 // valid state transitions for processes:
 //
@@ -336,13 +339,21 @@ void Process::kill() {
 }
 
 void Process::terminate() {
+# if TARGET_ARCH == WASM_ARCH
+  WasmInterp::kill_process(this, false);
+# else
   processTermFunc = (void (*)()) &terminate_process;
   kill();
+# endif
 }
 
 void Process::abort() {
+# if TARGET_ARCH == WASM_ARCH
+  WasmInterp::kill_process(this, true);
+# else
   processTermFunc = (void (*)()) &abort_process;
   kill();
+# endif
 }
 
 void Process::setStopPoint(vframeOop stop) {
@@ -384,6 +395,10 @@ frame* Process::stopFrame() {
 } 
 
 void Process::killFrames(abstract_vframe* vf) {
+# if TARGET_ARCH == WASM_ARCH
+  WasmInterp::kill_frames_up_to(this, vf);
+  return;
+# else
   // kill off all activations below vf
   assert(this != currentProcess, "wrong context");
   resetSingleStepping();
@@ -405,9 +420,14 @@ void Process::killFrames(abstract_vframe* vf) {
   NLRSupport::set_NLR_home_from_C( (int32)vf->fr->block_scope_of_home_frame() );
   NLRSupport::set_NLR_home_ID_from_C(     vf->scopeID());
   transfer();
+# endif
 }
 
 void Process::deoptimize(frame* last) {
+# if TARGET_ARCH == WASM_ARCH
+  Unused(last);
+  return;
+# else
   // deoptimize last stack frame
   assert(this != currentProcess, "wrong context");
   resetSingleStepping();
@@ -419,10 +439,15 @@ void Process::deoptimize(frame* last) {
   // I don't think the arguments need to be saved, since gotoByteCode caller will set them anyway
   // -- dmu 1/03
   transfer();
+# endif
 }
 
 void Process::gotoByteCode(abstract_vframe* vf, smi newBCI, objVectorOop exprStack,
                            void* FH) {
+# if TARGET_ARCH == WASM_ARCH
+  WasmInterp::goto_bytecode(this, vf, newBCI, exprStack, FH);
+  return;
+# else
   // skip the current byte code of the bottomost vframe (vf)
   // first, deoptimize  the last stack frame
   { vframeOop vfo = new_vframeOop(this, vf);
@@ -535,6 +560,7 @@ void Process::gotoByteCode(abstract_vframe* vf, smi newBCI, objVectorOop exprSta
 # else // defined(FAST_COMPILER) || defined(SIC_COMPILER)
   ShouldNotReachHere();
 # endif // defined(FAST_COMPILER) || defined(SIC_COMPILER)
+# endif // TARGET_ARCH == WASM_ARCH
 }
 
 
@@ -1404,10 +1430,15 @@ Processes::Processes() {
 }
 
 void Processes::startVMProcess() {
+# if TARGET_ARCH == WASM_ARCH
+  processList = vmProcess;
+  WasmInterp::start_vm_process();
+# else
   processList = vmProcess;
   vmProcess->init(first_inst_addr(run_the_VM));
   (void)vmProcess->allocate();
   vmProcess->transfer();
+# endif
 }
 
 static enum { terminateIt, abortIt, discardIt } termMode;
@@ -1619,12 +1650,20 @@ void Processes::convert() {
 void Processes::convert_cont() {
   ResourceMark rm;
   FlushRegisterWindows();
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   Memory->code->chainFrames();
+# endif
   processesDo(convertProcess);
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   Memory->code->unchainFrames();
+# endif
 }
 
 void Process::nonLifoError() {
+# if TARGET_ARCH == WASM_ARCH
+  WasmInterp::handle_non_lifo();
+  return;
+# else
   currentProcess->state = stopped;
   if (twainsProcess) {
     preemptCause = cNonLIFOBlock;
@@ -1635,6 +1674,7 @@ void Process::nonLifoError() {
     currentProcess->stack()->print();
     abort();
   }
+# endif // TARGET_ARCH == WASM_ARCH
 }
 
 
@@ -1787,6 +1827,12 @@ void Process::cleanup_after_eval_prim(oop res) {
 
 // A process can temporarily execute on the Unix stack (e.g. for compiles).
 
+# if TARGET_ARCH == WASM_ARCH
+# define SWITCH_TO_VM_STACK(header, call1, call2)                             \
+  header {                                                                    \
+    call1;                                                                    \
+  }
+# else
 # define SWITCH_TO_VM_STACK(header, call1, call2)                             \
   header {                                                                    \
     frame* f = currentFrame();                                                \
@@ -1796,15 +1842,18 @@ void Process::cleanup_after_eval_prim(oop res) {
       call2;                                                                  \
     }                                                                         \
   }
+# endif
 
 SWITCH_TO_VM_STACK(void switchToVMStack(doFn continuation),
                    continuation(),
                    SwitchStack0(first_inst_addr(continuation), vmStackEnd))
                    
+# if TARGET_ARCH != WASM_ARCH
 SWITCH_TO_VM_STACK(oop switchToVMStack(fntype continuation, void* arg1),
                    return continuation(arg1),
                    return (oop)SwitchStack1(first_inst_addr(continuation),
                                             vmStackEnd, arg1))
+# endif
                                             
 SWITCH_TO_VM_STACK(
   nmethod* switchToVMStack(

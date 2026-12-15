@@ -1073,6 +1073,67 @@ SlotsToOmit: directory fileInTimeString myComment postFileIn revision subpartNam
  bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> () From: ( | {
          'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: public'
         
+         emscripten = bootstrap setObjectAnnotationOf: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( |
+             {} = 'ModuleInfo: Creator: globals platforms osFamilies emscripten.
+'.
+            | ) .
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: private'
+        
+         globalsForThisOS = ( |
+            | 
+            unixGlobals).
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: private'
+        
+         graphicsSystemGlobals = ( |
+            | 
+            x11Globals).
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: public'
+        
+         hostID = ( |
+            | 
+            os gethostid).
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( | {
+         'Comment: _\x7fModuleInfo: Module: hosts InitialContents: FollowSlot'
+        
+         initialize = ( |
+            | 
+            self).
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: public'
+        
+         model = ( |
+            | 
+            platforms models macs unknown).
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: public'
+        
+         name = 'emscripten'.
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: private'
+        
+         parent* = bootstrap stub -> 'globals' -> 'platforms' -> 'osArchitectures' -> 'unix' -> ().
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> () From: ( | {
+         'ModuleInfo: Module: hosts InitialContents: FollowSlot\x7fVisibility: public'
+        
          freebsd = bootstrap setObjectAnnotationOf: bootstrap stub -> 'globals' -> 'platforms' -> 'osFamilies' -> 'freebsd' -> () From: ( |
              {} = 'ModuleInfo: Creator: globals platforms osFamilies freebsd.
 '.
@@ -1507,6 +1568,7 @@ SlotsToOmit: directory fileInTimeString myComment postFileIn revision subpartNam
             firstToken = 'Linux'   ifTrue: [^ 'linux'   ].
             firstToken = 'FreeBSD' ifTrue: [^ 'freebsd' ].
             firstToken = 'NetBSD'  ifTrue: [^ 'netbsd'  ].
+            firstToken = 'Emscripten' ifTrue: [^ 'emscripten' ].
             'sunOS' "just might work").
         } | ) 
 
@@ -1527,6 +1589,7 @@ SlotsToOmit: directory fileInTimeString myComment postFileIn revision subpartNam
             osName = 'linux'   ifTrue: [ ^ 'linux'   ].
             osName = 'freebsd' ifTrue: [ ^ 'freebsd' ].
             osName = 'netbsd'  ifTrue: [ ^ 'netbsd'  ].
+            osName = 'emscripten' ifTrue: [ ^ 'emscripten' ].
             error: ['unknown osName: ', osName]).
         } | ) 
 

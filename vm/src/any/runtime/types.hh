@@ -29,7 +29,8 @@ typedef unsigned int    uint32;         // unsigned integer with >= 32 bits
 
 # if  TARGET_ARCH == SPARC_ARCH  \
   ||  TARGET_ARCH ==   PPC_ARCH  \
-  ||  TARGET_ARCH ==  I386_ARCH
+  ||  TARGET_ARCH ==  I386_ARCH  \
+  ||  TARGET_ARCH ==  WASM_ARCH
   typedef int32         fint;           // fastest precision-irrelevant int
 # elif  TARGET_ARCH == M68K_ARCH
   //typedef int16               fint;   // fastest precision-irrelevant int
@@ -229,7 +230,11 @@ class call_graph_node;
 class call_graph_edge;
 
 // type of runtime functions
+# if TARGET_ARCH == WASM_ARCH
+typedef oop         (*fntype)(oop rcvr, oop* args, int32 nargs);
+# else
 typedef oop         (*fntype)(...);
+# endif
 typedef void    (*oopsDoFn)(oop* p);
 typedef void    (*framesDoFn)(frame* p, RegisterLocator* rl);
 typedef void    (*vframesDoFn)(abstract_vframe* p);

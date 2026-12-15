@@ -28,7 +28,11 @@
 # include "_os_unix.cpp.incl"
 
 
-# if TARGET_OS_VERSION != MACOSX_VERSION 
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  // Implemented in vm/src/wasm/os/memory_wasm.cpp (sbrk + mallocTheGap)
+  extern void wasm_memory_init();
+  extern void wasm_on_terminate(int code);
+# elif TARGET_OS_VERSION != MACOSX_VERSION 
 
   bool OS::is_directed_allocation_supported() { return true; } // should return desiredAddress
 
@@ -200,6 +204,9 @@ void OS::init() {
   real_mem_size = mem_size;
 # elif TARGET_OS_VERSION == LINUX_VERSION
   real_mem_size = 0x40000000; // punt for now
+# elif TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  wasm_memory_init();
+  real_mem_size = 0x40000000; // 1 GiB logical ceiling (capped at 1536 MiB in wasm)
 # else
   # error which?
 # endif
@@ -219,12 +226,19 @@ void OS::init() {
 
 
 void OS::terminate(int code) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+   wasm_on_terminate(code);
+# else
    prepare_to_exit_self();
    ::exit(code);
+# endif
 }
 
 
 void OS::handle_suspend_and_resume(bool stopping) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  Unused(stopping);
+# else
   static int  stdinFlags = 0;
   if (stopping) {
     stdinFlags = fcntl(0, F_GETFL, 0);
@@ -233,11 +247,17 @@ void OS::handle_suspend_and_resume(bool stopping) {
   } else {
     if (fcntl(0, F_SETFL, stdinFlags) == -1) perror("fcntl");
   }
+# endif
 }
 
 
 void OS::Mmap(void *start, void *fin, FILE *file)
 {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  // Emscripten rejects MAP_FIXED with EINVAL; read directly into the target
+  // range so both Wasm snapshots and native 32-bit page-aligned snapshots load.
+  FRead_mem(start, fin, file);
+# else
   long int len= (char*)fin - (char*)start;
   if (len == 0) return;
   if (mmap((char*)start,
@@ -253,6 +273,7 @@ void OS::Mmap(void *start, void *fin, FILE *file)
     perror("cannot read from file");
     fatal("seek error");
   }
+# endif
 }
 
 void OS::do_not_buffer(FILE* stream) { ::setbuf(stream, NULL); }
@@ -265,12 +286,30 @@ extern "C" {
 # endif
 
 char* OS::map_or_read_source_file(FILE* source_file, int32 length) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  char* buf = (char*)malloc(length > 0 ? (size_t)length : 1);
+  if (!buf) return (char*)MAP_FAILED;
+  if (length > 0) {
+    size_t n = fread(buf, 1, (size_t)length, source_file);
+    if ((int32)n != length) {
+      free(buf);
+      return (char*)MAP_FAILED;
+    }
+  }
+  return buf;
+# else
   return (char*) mmap(0, length, PROT_READ, MAP_PRIVATE, fileno(source_file), 0);
+# endif
 }
 
 
 void OS::unmap_source_file(caddr_t first, int length) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  Unused(length);
+  if (first && first != (caddr_t)MAP_FAILED) free(first);
+# else
   munmap(first, length);
+# endif
 }
 
 
@@ -353,7 +392,8 @@ void OS::set_log_buf(FILE* f, char* buf, int bs) {
   ||  TARGET_OS_VERSION ==  MACOSX_VERSION \
   ||  TARGET_OS_VERSION ==  NETBSD_VERSION \
   ||  TARGET_OS_VERSION == FREEBSD_VERSION \
-  ||  TARGET_OS_VERSION ==   LINUX_VERSION
+  ||  TARGET_OS_VERSION ==   LINUX_VERSION \
+  ||  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   setvbuf(f, buf, _IOFBF, bs);
   
 # elif  TARGET_OS_VERSION == SUNOS_VERSION
@@ -415,7 +455,8 @@ bool OS::get_swap_space_info(int &totalK, int &freeK) {
 # elif  TARGET_OS_VERSION ==  SUNOS_VERSION \
     ||  TARGET_OS_VERSION == MACOSX_VERSION \
     ||  TARGET_OS_VERSION == FREEBSD_VERSION \
-    ||  TARGET_OS_VERSION ==  LINUX_VERSION
+    ||  TARGET_OS_VERSION ==  LINUX_VERSION \
+    ||  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
 
 bool OS::get_swap_space_info(int &, int &) {
   return false;
@@ -434,6 +475,9 @@ void OS::core_dump() {
 
 
 void OS::enable_core_dumps() {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  // Not applicable in WebAssembly.
+# else
   // lprintf("\nSetting core limit to maximum value...\n");
   struct rlimit corelim;
   if (getrlimit(RLIMIT_CORE, &corelim) == -1)
@@ -441,14 +485,14 @@ void OS::enable_core_dumps() {
   corelim.rlim_cur = corelim.rlim_max;
   if (setrlimit(RLIMIT_CORE, &corelim) == -1)
     perror("setting core limit");
+# endif
 }
 
 
 void OS::discard_pages(char *start, char *end) {
   # if TARGET_OS_VERSION == MACOSX_VERSION \
-    || TARGET_OS_VERSION == MACOSX_VERSION
-    return; // mmap of /dev/zero just fails on OSX -- dmu 6/04
-        // and just punt for now in Linux - dmu 12/07
+    || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+    return; // mmap of /dev/zero just fails on OSX/Emscripten
   # endif
 
   if (end - start < 2 * dont_bother) return;
@@ -473,7 +517,10 @@ int OS::get_page_size() {
 
 
 int OS::min_core(caddr_t addr, size_t len, char *vec) {
-  # if TARGET_OS_VERSION == LINUX_VERSION
+  # if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+    Unused(addr); Unused(len); Unused(vec);
+    return 0;
+  # elif TARGET_OS_VERSION == LINUX_VERSION
     return  mincore(addr, len, (unsigned char*)vec);
   # else
     return  mincore(addr, len, vec);
@@ -573,8 +620,12 @@ int OS::min_core(caddr_t addr, size_t len, char *vec) {
     normal_access((char*)0, (char*)~0);
   }
 
-# elif  TARGET_OS_VERSION == LINUX_VERSION
+# elif  TARGET_OS_VERSION == LINUX_VERSION || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   void OS::setPageAdvisory(char *start, char *end, int code) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+    Unused(start); Unused(end); Unused(code);
+    return;
+# else
     if (end - start < OS::dont_bother) return;
     char *ps= real_page_start(start);
     char *pe= real_page_end  (end  );
@@ -582,6 +633,7 @@ int OS::min_core(caddr_t addr, size_t len, char *vec) {
       // Solaris 2.4 returns -1 for no apparent reason sometimes
       // warning("madvise() returned unexpected value");
     }
+# endif
   }
 
   void OS::random_access(char *start, char *end) {
@@ -712,6 +764,11 @@ void OS::convert_unix_filename(const char* src, char* dst) {
 
 
 FILE*  OS::start_compressing_snapshot(const char* compression_f, const char* fullFileName, SignalBlocker*& sb) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  Unused(compression_f); Unused(fullFileName); Unused(sb);
+  warning("Compressed snapshots via popen are not supported on Emscripten; write uncompressed snapshots instead");
+  return NULL;
+# else
   char *cmd= new char[strlen(compression_f) + 4 +
                       strlen(fullFileName)  + 1];
   strcpy(cmd, compression_f);
@@ -721,10 +778,18 @@ FILE*  OS::start_compressing_snapshot(const char* compression_f, const char* ful
   FILE* snapFile= popen(cmd, "w");
   delete [] cmd;
   return snapFile;
+# endif
 }
 
 
-int OS::end_compressing_snapshot(FILE* f) { return pclose(f); }
+int OS::end_compressing_snapshot(FILE* f) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  Unused(f);
+  return -1;
+# else
+  return pclose(f);
+# endif
+}
 
 
 static pid_t child;
@@ -740,6 +805,11 @@ extern "C" {
 // and return a stream reading from the decompression program.
 FILE* OS::start_decompressing_snapshot(FILE *snap, const char* decompression_filter)
 {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  Unused(snap); Unused(decompression_filter);
+  fatal("Decompressing snapshots via fork/exec is not supported on Emscripten; inflate the snapshot before loading");
+  return NULL;
+# else
   // The trick here is get the decompression program started in the
   // right place in the file...were it not for this, we could just
   // use popen(). 
@@ -768,15 +838,20 @@ FILE* OS::start_decompressing_snapshot(FILE *snap, const char* decompression_fil
   child= pid;
   // this is the parent
   return fdopen(p[0], "r");
+# endif
 }
 
 
 void OS::end_decompressing_snapshot() {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  return;
+# else
   int status;
   if (    wait(&status) != child
       ||  !WIFEXITED(status)
       ||  WEXITSTATUS(status))
     fatal("Decompression of snapshot failed");
+# endif
 }
 
 
@@ -797,8 +872,8 @@ const char* OS::get_manufacturer_name() { return "sun"; }
 
 void OS::print_memory() {
   Indent++;
-  # if TARGET_OS_VERSION == MACOSX_VERSION
-    warning("OS::print_memory unimp for OSX");
+  # if TARGET_OS_VERSION == MACOSX_VERSION || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+    warning("OS::print_memory unimp for this OS");
   # else
     printIndent();
     lprintf("Text: 0x%lx (%ld) bytes\n", (long)&etext, (long)&etext);
@@ -856,7 +931,8 @@ void OS::check_events() {
   ||  TARGET_OS_VERSION ==  MACOSX_VERSION \
   ||  TARGET_OS_VERSION ==  NETBSD_VERSION \
   ||  TARGET_OS_VERSION == FREEBSD_VERSION \
-  ||  TARGET_OS_VERSION ==  LINUX_VERSION
+  ||  TARGET_OS_VERSION ==  LINUX_VERSION  \
+  ||  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
 extern "C" {
   int malloc_verify() { return 1; }
 }
@@ -864,5 +940,10 @@ extern "C" {
 
 
 int OS::make_memory_executable(void* addr, size_t len) {
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  Unused(addr); Unused(len);
+  return 0;
+# else
   return mprotect(addr, len, PROT_READ|PROT_WRITE|PROT_EXEC);
+# endif
 }

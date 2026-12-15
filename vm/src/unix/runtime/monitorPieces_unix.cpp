@@ -91,6 +91,46 @@ ProcessTime ProcessInfo::system_time(){
   return t;
 } 
 
+# elif  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+
+# include <emscripten.h>
+
+static double process_info_start_ms = 0.0;
+static double process_info_now_ms   = 0.0;
+
+void processInfo_init() {
+  process_info_start_ms = emscripten_get_now();
+  process_info_now_ms   = process_info_start_ms;
+}
+
+void ProcessInfo::update() {
+  process_info_now_ms = emscripten_get_now();
+}
+
+int ProcessInfo::page_faults_IO()             { return 0; }
+int ProcessInfo::page_faults_NonIO()          { return 0; }
+int ProcessInfo::block_input_operations()     { return 0; }
+int ProcessInfo::block_output_operations()    { return 0; }
+int ProcessInfo::forced_context_switches()    { return 0; }
+int ProcessInfo::voluntary_context_switches() { return 0; }
+
+ProcessTime ProcessInfo::user_time() {
+  double elapsed_ms = process_info_now_ms - process_info_start_ms;
+  if (elapsed_ms < 0.0) elapsed_ms = 0.0;
+  ProcessTime t;
+  t._secs      = (int32)(elapsed_ms / 1000.0);
+  double rem_ms = elapsed_ms - (double)t._secs * 1000.0;
+  t._nano_secs = (int32)(rem_ms * 1000000.0);
+  return t;
+}
+
+ProcessTime ProcessInfo::system_time() {
+  ProcessTime t;
+  t._secs      = 0;
+  t._nano_secs = 0;
+  return t;
+} 
+
 # elif  TARGET_OS_VERSION == MACOSX_VERSION
 
 // Use Mach facilities; could try SUNOS version, too.

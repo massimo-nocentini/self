@@ -328,6 +328,9 @@ void universe::switch_pointers(oop from, oop to) {
   VMStrings_switch_pointers(from, to);
   slotIterator_switch_pointers(from, to);
   APPLY_TO_VM_MAPS(MAP_SWITCH_POINTERS_TEMPLATE);
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
 }
 
 
@@ -662,6 +665,9 @@ void universe::read_snapshot(FILE* file) {
   if (compressed_snapshot) {
     OS::end_decompressing_snapshot();
   }
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
 
   // must canonicalize each object's map 
   // Since garbage maps can exist that would be redundant with canonicalized
@@ -749,7 +755,7 @@ bool universe::write_snapshot(const char *fileName,
     fprintf(snapFile, "Decompression filter: %s\n", decompression_f);
   }
 
-# if TARGET_OS_VERSION == MACOSX_VERSION
+# if TARGET_OS_VERSION == MACOSX_VERSION || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   // Linux???
   // On OSX, when space::write_snapshot tries to write starting earlier than
   // bytes_bottom, since OSX page = 4096 is smaller than idealized_page_size = 8096,
@@ -917,10 +923,12 @@ bool universe::verify(bool postScavenge) {
     lprintf("oldgen: ");
     r &= old_gen->verify(); 
   }
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   if (is_verify_opt('z')) {
     lprintf("z "); 
     r &= code->verify(); 
   }
+# endif
   if (is_verify_opt('p')) {
     lprintf("p ");
     r &= processes->verify();
@@ -1024,6 +1032,9 @@ void universe::increment_programming_timestamp() {
     programming_timestamp == smiOop_max
     ? smiOop_zero
     : programming_timestamp->increment();
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
 }
 
 

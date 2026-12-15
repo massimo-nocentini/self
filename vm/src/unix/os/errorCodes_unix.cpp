@@ -213,6 +213,8 @@
     "ENOKEY", "EKEYEXPIRED", "EKEYREVOKED", "EKEYREJECTED", "EOWNERDEAD",
     "ENOTRECOVERABLE"
 
+#   elif TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+    "ESUCCESS"
 #   else
 	# error what?
 
@@ -225,12 +227,90 @@ static inline int numUnixErrors() { return sizeof(unixError) / sizeof(unixError[
 
 
 #if TARGET_OS_VERSION != MACOSX_VERSION  &&  TARGET_OS_VERSION != LINUX_VERSION  \
-    &&  TARGET_OS_VERSION != NETBSD_VERSION  &&  TARGET_OS_VERSION != FREEBSD_VERSION
+    &&  TARGET_OS_VERSION != NETBSD_VERSION  &&  TARGET_OS_VERSION != FREEBSD_VERSION \
+    &&  TARGET_OS_VERSION != EMSCRIPTEN_VERSION
 extern char* sys_errlist[];             // error messages corr. to errno.
 extern int   sys_nerr;                  // length of above table
 #endif // !MACOSX_VERSION
 
+#if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+struct EmscriptenErrnoEntry { int code; const char* name; };
+static const EmscriptenErrnoEntry emscripten_errno_table[] = {
+  { 0,            "ESUCCESS"     },
+  { EPERM,        "EPERM"        },
+  { ENOENT,       "ENOENT"       },
+  { ESRCH,        "ESRCH"        },
+  { EINTR,        "EINTR"        },
+  { EIO,          "EIO"          },
+  { ENXIO,        "ENXIO"        },
+  { E2BIG,        "E2BIG"        },
+  { ENOEXEC,      "ENOEXEC"      },
+  { EBADF,        "EBADF"        },
+  { ECHILD,       "ECHILD"       },
+  { EAGAIN,       "EAGAIN"       },
+  { ENOMEM,       "ENOMEM"       },
+  { EACCES,       "EACCES"       },
+  { EFAULT,       "EFAULT"       },
+  { EBUSY,        "EBUSY"        },
+  { EEXIST,       "EEXIST"       },
+  { EXDEV,        "EXDEV"        },
+  { ENODEV,       "ENODEV"       },
+  { ENOTDIR,      "ENOTDIR"      },
+  { EISDIR,       "EISDIR"       },
+  { EINVAL,       "EINVAL"       },
+  { ENFILE,       "ENFILE"       },
+  { EMFILE,       "EMFILE"       },
+  { ENOTTY,       "ENOTTY"       },
+  { ETXTBSY,      "ETXTBSY"      },
+  { EFBIG,        "EFBIG"        },
+  { ENOSPC,       "ENOSPC"       },
+  { ESPIPE,       "ESPIPE"       },
+  { EROFS,        "EROFS"        },
+  { EMLINK,       "EMLINK"       },
+  { EPIPE,        "EPIPE"        },
+  { EDOM,         "EDOM"         },
+  { ERANGE,       "ERANGE"       },
+  { EDEADLK,      "EDEADLK"      },
+  { ENAMETOOLONG, "ENAMETOOLONG" },
+  { ENOLCK,       "ENOLCK"       },
+  { ENOSYS,       "ENOSYS"       },
+  { ENOTEMPTY,    "ENOTEMPTY"    },
+  { ELOOP,        "ELOOP"        },
+  { ECONNREFUSED, "ECONNREFUSED" },
+  { ECONNRESET,   "ECONNRESET"   },
+  { ETIMEDOUT,    "ETIMEDOUT"    },
+  { EINPROGRESS,  "EINPROGRESS"  },
+  { EALREADY,     "EALREADY"     },
+  { EADDRINUSE,   "EADDRINUSE"   },
+  { EADDRNOTAVAIL,"EADDRNOTAVAIL"},
+  { EOPNOTSUPP,   "EOPNOTSUPP"   },
+  { ENOTCONN,     "ENOTCONN"     },
+  { EISCONN,      "EISCONN"      },
+  { ENOTSOCK,     "ENOTSOCK"     },
+  { EAFNOSUPPORT, "EAFNOSUPPORT" },
+  { EOVERFLOW,    "EOVERFLOW"    },
+  { EILSEQ,       "EILSEQ"       },
+};
 
+const char* ErrorCodes::os_error_name(int error) {
+  static char buf[128];
+  for (size_t i = 0; i < sizeof(emscripten_errno_table)/sizeof(emscripten_errno_table[0]); ++i) {
+    if (emscripten_errno_table[i].code == error) return emscripten_errno_table[i].name;
+  }
+  sprintf(buf, "UNKNOWN %d", error);
+  return buf;
+}
+
+char* ErrorCodes::os_error_message(char* s) {
+  for (size_t i = 0; i < sizeof(emscripten_errno_table)/sizeof(emscripten_errno_table[0]); ++i) {
+    const char* name = emscripten_errno_table[i].name;
+    if (!strncmp(s, name, strlen(name))) {
+      return strerror(emscripten_errno_table[i].code);
+    }
+  }
+  return NULL;
+}
+#else
 const char* ErrorCodes::os_error_name(int error) {
   static char buf[128];
   return 0 <= error && error < numUnixErrors()  &&  unixError[error][0]
@@ -258,3 +338,4 @@ char* ErrorCodes::os_error_message(char* s) {
   }
   return NULL;
 }
+#endif

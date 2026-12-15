@@ -2,7 +2,13 @@
 
 # CPU detection
 
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^Intel" OR
+if(EMSCRIPTEN)
+
+  set(platform_processor "wasm")
+  set(TARGET_ARCH       "WASM_ARCH")
+  set(HOST_ARCH         "WASM_ARCH")
+
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^Intel" OR
    CMAKE_SYSTEM_PROCESSOR MATCHES "^i.86" OR
    CMAKE_SYSTEM_PROCESSOR MATCHES "^x86_")
   
@@ -80,6 +86,15 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "(Solaris|SunOS)")
   set(platform "svr4")
   set(TARGET_OS_VERSION "SOLARIS_VERSION")
   
+elseif(EMSCRIPTEN OR CMAKE_SYSTEM_NAME MATCHES "Emscripten")
+
+  set(platform_kind "unix")
+  set(TARGET_OS_FAMILY  "UNIX_FAMILY")
+
+  set(platform_name "Emscripten")
+  set(platform "emscripten")
+  set(TARGET_OS_VERSION "EMSCRIPTEN_VERSION")
+
 else()
   
   message(FATAL_ERROR "OS type ${CMAKE_SYSTEM_NAME} not supported")
@@ -108,7 +123,11 @@ else()
   
 endif()
 
-set(DYNAMIC           "DYNLINK_SUPPORTED")
+if(EMSCRIPTEN)
+  set(DYNAMIC           "")
+else()
+  set(DYNAMIC           "DYNLINK_SUPPORTED")
+endif()
 mark_as_advanced(DYNAMIC COMPILER TARGET_OS_VERSION TARGET_OS_FAMILY)
 
 

@@ -71,6 +71,9 @@ oop universe::scavenge(oop p) {
   if (VerifyBeforeScavenge) verify();
 
   FlagSetting fl(GCInProgress, true);
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
   FlagSetting fl2(ScavengeInProgress, true);
   ++scavengeCount;
   assert(!processSemaphore, "processSemaphore shouldn't be set");
@@ -145,6 +148,9 @@ oop universe::scavenge(oop p) {
     
     // do this at end so an overflow during a scavenge doesnt cause another one
     NeedScavenge = false;
+# if TARGET_ARCH == WASM_ARCH
+    wasm_invalidate_lookup_caches();
+# endif
   }
   return p; 
 }
@@ -170,6 +176,9 @@ oop universe::garbage_collect(oop p) {
   // before GCInProgress for FrameIterator::check_for_overwriting_patched_frame_saved_outgoing_args
   if (VerifyBeforeScavenge || VerifyBeforeGC) verify();
   FlagSetting fl(GCInProgress, true);
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
 
   assert(SlotIterator::nActive == 0,
          "shouldn't be iterating over slots");

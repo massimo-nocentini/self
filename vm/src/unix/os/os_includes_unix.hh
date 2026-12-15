@@ -15,7 +15,7 @@
 //  (some solari have 1 arg, some have 2, others do not even define it
 // this must come before unistd, I think
 
-# if  TARGET_OS_VERSION == LINUX_VERSION
+# if  TARGET_OS_VERSION == LINUX_VERSION || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   # include <time.h> // get struct tm in time.h
   // # define _TIME_H 1 // get struct tm in time.h
 # endif
@@ -86,7 +86,7 @@ extern "C" {
 # include <sys/stat.h>
 # include <sys/resource.h>
 # include <sys/file.h>
-# if TARGET_OS_VERSION != LINUX_VERSION
+# if TARGET_OS_VERSION != LINUX_VERSION && TARGET_OS_VERSION != EMSCRIPTEN_VERSION
 #   include <sys/filio.h>
 # endif
 # include <sys/param.h>
@@ -207,6 +207,8 @@ extern "C" {
 # define FORK vfork
 # elif  TARGET_OS_VERSION == FREEBSD_VERSION
 # define FORK vfork
+# elif  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+# define FORK fork
 # else
    error which?
 #endif

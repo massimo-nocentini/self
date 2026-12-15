@@ -2765,6 +2765,21 @@ coerced.\x7fModuleInfo: Module: foreign InitialContents: FollowSlot\x7fVisibilit
  bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'foreignFct' -> 'osVariants' -> () From: ( | {
          'ModuleInfo: Module: foreign InitialContents: FollowSlot\x7fVisibility: public'
         
+         emscripten = bootstrap setObjectAnnotationOf: bootstrap stub -> 'traits' -> 'foreignFct' -> 'osVariants' -> 'emscripten' -> () From: ( |
+             {} = 'ModuleInfo: Creator: traits foreignFct osVariants emscripten.
+'.
+            | ) .
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'foreignFct' -> 'osVariants' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: foreign InitialContents: FollowSlot\x7fVisibility: private'
+        
+         parent* = bootstrap stub -> 'traits' -> 'foreignFct' -> 'osVariants' -> 'elf' -> ().
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'foreignFct' -> 'osVariants' -> () From: ( | {
+         'ModuleInfo: Module: foreign InitialContents: FollowSlot\x7fVisibility: public'
+        
          freebsd = bootstrap setObjectAnnotationOf: bootstrap stub -> 'traits' -> 'foreignFct' -> 'osVariants' -> 'freebsd' -> () From: ( |
              {} = 'ModuleInfo: Creator: traits foreignFct osVariants freebsd.
 '.

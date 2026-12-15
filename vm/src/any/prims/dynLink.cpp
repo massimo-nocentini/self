@@ -56,9 +56,11 @@
 # endif    /* DYNLINK_SUPPORTED. */
 
 # ifndef DYNLINK_SUPPORTED
+#   if TARGET_OS_VERSION != EMSCRIPTEN_VERSION
     // dummy functions to enable static linking of Self
-    extern "C" void* dlopen(char*, int) { return NULL; }
-    extern "C" void* dlsym(void*, char*) { return NULL; }
+    extern "C" void* dlopen(const char*, int) { return NULL; }
+    extern "C" void* dlsym(void*, const char*) { return NULL; }
     extern "C" int   dlclose(void*) { return -1; }
-    extern "C" char* dlerror() { return "dynamic linking not available"; }
+    extern "C" char* dlerror() { return (char*)"dynamic linking not available"; }
+#   endif
 # endif

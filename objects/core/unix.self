@@ -293,7 +293,8 @@ Result is a vector of byte vectors (each byte vector is an IP address).
             || [ ( host osName = 'macOSX' )
             || [ ( host osName = 'linux'  )
             || [ ( host osName = 'freebsd')
-            || [ ( host osName = 'netbsd' )]]]]
+            || [ ( host osName = 'netbsd' )
+            || [ ( host osName = 'emscripten' ) ]]]]]
               ifTrue: [ currentOsVariant: host osVariantName sendTo: osVariants ].
             os_file initializeOsVariant.
             self).
@@ -527,6 +528,21 @@ Result is a vector of byte vectors (each byte vector is an IP address).
         
          version = ( |
             | (utsname copyFrom: 83 UpTo:  92) shrinkwrapped).
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'unixGlobals' -> 'os' -> 'osVariants' -> () From: ( | {
+         'ModuleInfo: Module: unix InitialContents: FollowSlot\x7fVisibility: public'
+        
+         emscripten = bootstrap setObjectAnnotationOf: bootstrap stub -> 'globals' -> 'unixGlobals' -> 'os' -> 'osVariants' -> 'emscripten' -> () From: ( |
+             {} = 'ModuleInfo: Creator: globals unixGlobals os osVariants emscripten.
+'.
+            | ) .
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'unixGlobals' -> 'os' -> 'osVariants' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: unix InitialContents: FollowSlot\x7fVisibility: private'
+        
+         parent* = bootstrap stub -> 'globals' -> 'unixGlobals' -> 'os' -> 'osVariants' -> 'linux' -> ().
         } | ) 
 
  bootstrap addSlotsTo: bootstrap stub -> 'globals' -> 'unixGlobals' -> 'os' -> 'osVariants' -> () From: ( | {
@@ -3503,7 +3519,8 @@ in the OS specific objects.\x7fModuleInfo: Creator: traits unixFile bsdAndSolari
             || [ ( host osName = 'macOSX' )
             || [ ( host osName = 'linux'  )
             || [ ( host osName = 'freebsd')
-            || [ ( host osName = 'netbsd' ) ]]]]
+            || [ ( host osName = 'netbsd' )
+            || [ ( host osName = 'emscripten' ) ]]]]]
               ifTrue: [ currentOsVariant: host osVariantName sendTo: osVariants ]).
         } | ) 
 
@@ -4106,6 +4123,42 @@ in the OS specific objects.\x7fModuleInfo: Creator: traits unixFile bsdAndSolari
             | 
             setOwnerIfFail: [process this yield. ^ self].
             suspendForIO).
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> () From: ( | {
+         'ModuleInfo: Module: unix InitialContents: FollowSlot\x7fVisibility: public'
+        
+         emscripten = bootstrap setObjectAnnotationOf: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'emscripten' -> () From: ( |
+             {} = 'ModuleInfo: Creator: traits unixFile osVariants emscripten.
+'.
+            | ) .
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: unix InitialContents: FollowSlot\x7fVisibility: private'
+        
+         parent* = bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'linux' -> ().
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'emscripten' -> () From: ( | {
+         'ModuleInfo: Module: unix InitialContents: FollowSlot\x7fVisibility: public'
+        
+         flags = bootstrap setObjectAnnotationOf: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'emscripten' -> 'flags' -> () From: ( |
+             {} = 'ModuleInfo: Creator: traits unixFile osVariants emscripten flags.
+'.
+            | ) .
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'emscripten' -> 'flags' -> () From: ( | {
+         'ModuleInfo: Module: unix InitialContents: FollowSlot\x7fVisibility: private'
+        
+         parent* = bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'linux' -> 'flags' -> ().
+        } | ) 
+
+ bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> 'emscripten' -> 'flags' -> () From: ( | {
+         'ModuleInfo: Module: unix InitialContents: FollowSlot\x7fVisibility: public'
+        
+         nonblock = 2048.
         } | ) 
 
  bootstrap addSlotsTo: bootstrap stub -> 'traits' -> 'unixFile' -> 'osVariants' -> () From: ( | {

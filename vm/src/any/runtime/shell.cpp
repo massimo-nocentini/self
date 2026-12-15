@@ -164,7 +164,9 @@ static void processArguments(int argc, const char *argv[]) {
       IntervalTimer::oversample_rate = 10;
       break;
      case 'a':
+#     if defined(FAST_COMPILER) || defined(SIC_COMPILER)
       Assembler::do_the_tests = true;
+#     endif
       break;
      }
   }
@@ -257,13 +259,13 @@ void run_the_VM() {
 }
 
 
-# if TARGET_OS_FAMLIY == UNIX_FAMILY
+# if TARGET_OS_FAMILY == UNIX_FAMILY && TARGET_OS_VERSION != EMSCRIPTEN_VERSION
 extern "C" void __main() {}     // so we can link with the standard linker
 # endif
 
 
-# if COCOA_EXP
-#   define main old_main  // the "real" main is in main.m
+# if COCOA_EXP || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+#   define main old_main  // the "real" main is in main.m / emscriptenMain.cpp
 # endif
 
 #if TARGET_ARCH == I386_ARCH						\
@@ -313,3 +315,72 @@ int main(int argc, char *argv[]) {
   ShouldNotReachHere();
   return 0;
 }
+
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+# include <new>
+bool shell_wasm_post_read_snapshot() { return postReadSnapshot; }
+void shell_wasm_clear_post_read_snapshot() { postReadSnapshot = false; }
+
+alignas(InteractiveScanner) static char wasm_vm_scanner_storage[sizeof(InteractiveScanner)];
+
+void shell_wasm_init(int argc, char* argv[]) {
+  OS::init();
+  OS::set_args(argc, argv);
+  OS::do_not_buffer(stdin);
+  OS::enable_core_dumps();
+  processArguments(argc, (const char**)argv);
+  TrackCHeapInMonitor::reset();
+  init_globals();
+  set_flags_for_platform();
+  bootstrapping = false;
+  if (spyLogFile) TheSpy->activate(spyLogFile);
+  vmProcess = new Process(NULL, SelfStackLimit);
+  processes->startVMProcess();
+  Memory->scavenge();
+  SignalInterface::initialize();
+  initHProfiler();
+  IntervalTimer::start_all();
+  VMScanner = ::new (wasm_vm_scanner_storage) InteractiveScanner;
+  resetTerminal();
+}
+
+// Parse one expression from scanner and compile it to a DoIt method.
+// Returns: 1 if method ready (stored in out_method), 0 if EOF/empty, -1 on parse/compile error.
+int shell_wasm_parse_next_method(Scanner* scanner, oop& out_method) {
+  out_method = NULL;
+  if (scanner->is_done()) return 0;
+  ResourceMark rm;
+  fint line = 0, len = 0;
+  const char* source = NULL;
+  Parser parser(scanner, false);
+  scanner->commentList = new TokenList(100);
+  Expr* e = parser.readExpr(line, source, len);
+  if (e && (AddFileAnnotationsToSlots ||
+            (ConvertCommentsIntoAnnotations && scanner->commentList->length() > 0))) {
+    e->addCommentAnnotations(scanner);
+  }
+  int status = 0;
+  if (e) {
+    preservedObj x(e);
+    if (ScavengeInPrimitives && Memory->needs_scavenge()) {
+      Memory->scavenge();
+    }
+    ByteCode b(true);
+    if (!e->GenByteCodes(&b, 0) || NLRSupport::have_NLR_through_C()) {
+      status = -1;
+    } else if (!b.Finish(scanner->fileName(), line, source, len)) {
+      e->ErrorMessage(b.errorMessage);
+      status = -1;
+    } else {
+      out_method = create_outerMethod(EMPTY, &b);
+      status = 1;
+    }
+  } else if (!parser.noParseError()) {
+    status = -1;
+  } else {
+    status = 0;
+  }
+  scanner->resetTokenList();
+  return status;
+}
+# endif // TARGET_OS_VERSION == EMSCRIPTEN_VERSION

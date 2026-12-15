@@ -158,7 +158,8 @@ void resetTerminal() {
 
 # elif  TARGET_OS_VERSION ==   LINUX_VERSION \
     ||  TARGET_OS_VERSION ==  NETBSD_VERSION \
-    ||  TARGET_OS_VERSION == FREEBSD_VERSION
+    ||  TARGET_OS_VERSION == FREEBSD_VERSION \
+    ||  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
     static int c_lib_write(int fd, const char* buf, int nbytes) {
       return write(fd, buf, nbytes);
     }    
@@ -167,7 +168,8 @@ void resetTerminal() {
 # endif
 
  # if TARGET_OS_VERSION != MACOSX_VERSION  &&  TARGET_OS_VERSION != LINUX_VERSION \
-     && TARGET_OS_VERSION != NETBSD_VERSION && TARGET_OS_VERSION != FREEBSD_VERSION
+     && TARGET_OS_VERSION != NETBSD_VERSION && TARGET_OS_VERSION != FREEBSD_VERSION \
+     && TARGET_OS_VERSION != EMSCRIPTEN_VERSION
 
 
 extern "C" int write(int fd, const void* b, nbytes_t nbytes) {
@@ -252,7 +254,8 @@ static void set_sockaddr_in(struct sockaddr_in &a,
     ||  TARGET_OS_VERSION == MACOSX_VERSION   \
     ||  TARGET_OS_VERSION == LINUX_VERSION \
     ||  TARGET_OS_VERSION == FREEBSD_VERSION \
-    ||  TARGET_OS_VERSION == NETBSD_VERSION 
+    ||  TARGET_OS_VERSION == NETBSD_VERSION \
+    ||  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
     memcpy((char*) &addr, address, addr_size);
     memset(a.sin_zero, 0, sizeof(a.sin_zero));
 # elif  TARGET_OS_VERSION == SUNOS_VERSION
@@ -427,6 +430,12 @@ int close_wrap(int fd) {
 }
 
 
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+extern bool wasm_stdin_is_active();
+extern bool wasm_stdin_has_data_or_eof();
+extern int  wasm_stdin_read(void* buf, size_t count);
+# endif
+
 int select_wrap(objVectorOop vec, int howMany, void *FH) {
   if (howMany > vec->length_obj_array()) {
     prim_failure(FH, BADSIZEERROR);
@@ -435,6 +444,13 @@ int select_wrap(objVectorOop vec, int howMany, void *FH) {
   if (howMany > FD_SETSIZE) 
     howMany = FD_SETSIZE;
   fd_set r = activeFDs, w = activeFDs;
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  bool stdin_watched = wasm_stdin_is_active() && FD_ISSET(0, &activeFDs);
+  if (wasm_stdin_is_active()) {
+    FD_CLR(0, &r);
+    FD_CLR(0, &w);
+  }
+# endif
   timeval nowait;
   nowait.tv_sec  = 0; 
   nowait.tv_usec = 0;
@@ -442,6 +458,11 @@ int select_wrap(objVectorOop vec, int howMany, void *FH) {
     unix_failure(FH);
     return 0;
   }
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  if (stdin_watched && wasm_stdin_has_data_or_eof()) {
+    FD_SET(0, &r);
+  }
+# endif
   // now extract all ready file descriptors
   int index= 0;
   for (int fd = 0; fd < FD_SETSIZE && index < howMany; fd++) {
@@ -459,6 +480,12 @@ int select_read_wrap(objVectorOop vec, int howMany, void *FH) {
   if (howMany > FD_SETSIZE) 
     howMany = FD_SETSIZE;
   fd_set r = activeFDs;
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  bool stdin_watched = wasm_stdin_is_active() && FD_ISSET(0, &activeFDs);
+  if (wasm_stdin_is_active()) {
+    FD_CLR(0, &r);
+  }
+# endif
   timeval nowait;
   nowait.tv_sec  = 0; 
   nowait.tv_usec = 0;
@@ -466,6 +493,11 @@ int select_read_wrap(objVectorOop vec, int howMany, void *FH) {
     unix_failure(FH);
     return 0;
   }
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  if (stdin_watched && wasm_stdin_has_data_or_eof()) {
+    FD_SET(0, &r);
+  }
+# endif
   // now extract all ready file descriptors
   int index= 0;
   for (int fd = 0; fd < FD_SETSIZE && index < howMany; fd++) {
@@ -519,6 +551,11 @@ int read_wrap(int fd, char *buf, int buf_len,
     prim_failure(FH, BADINDEXERROR);
     return 0;
   }
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+  if (fd == 0 && wasm_stdin_is_active()) {
+    return wasm_stdin_read(buf + offset, (size_t)nbytes);
+  }
+# endif
   return read(fd, buf + offset, nbytes);
 }
 
@@ -553,6 +590,17 @@ inline byteVectorOop convertLongToByteVector(long value,  void* FH) {
   return b;
 }
 
+# if TARGET_OS_VERSION == EMSCRIPTEN_VERSION
+byteVectorOop syscall0(int, void* FH) { errno = ENOSYS; unix_failure(FH); return NULL; }
+byteVectorOop syscall1(int, void*, void* FH) { errno = ENOSYS; unix_failure(FH); return NULL; }
+byteVectorOop syscall2(int, void*, void*, void* FH) { errno = ENOSYS; unix_failure(FH); return NULL; }
+byteVectorOop syscall3(int, void*, void*, void*, void* FH) { errno = ENOSYS; unix_failure(FH); return NULL; }
+byteVectorOop syscall4(int, void*, void*, void*, void*, void* FH) { errno = ENOSYS; unix_failure(FH); return NULL; }
+byteVectorOop syscall5(int, void*, void*, void*, void*, void*, void* FH) { errno = ENOSYS; unix_failure(FH); return NULL; }
+byteVectorOop syscall6(int, void*, void*, void*, void*, void*, void*, void* FH) { errno = ENOSYS; unix_failure(FH); return NULL; }
+
+int gethostid_wrap() { return 0; }
+# else
 byteVectorOop syscall0(int n, void* FH) {
   errno = 0;
   return convertLongToByteVector(syscall(n), FH);}
@@ -585,6 +633,7 @@ byteVectorOop syscall6(int n,  void* a0, void* a1, void* a2, void* a3,
 
 
 int gethostid_wrap() { return (int)gethostid(); }
+# endif
 
 int ioctl_wrap(int fd, int request, void* arg) {
   return ioctl(fd, (unsigned long)request, arg);
@@ -597,7 +646,8 @@ void unixPrims_exit() { delete ioC; }
 # if TARGET_OS_VERSION == MACOSX_VERSION \
   || TARGET_OS_VERSION ==  LINUX_VERSION \
   || TARGET_OS_VERSION == NETBSD_VERSION \
-  || TARGET_OS_VERSION == FREEBSD_VERSION
+  || TARGET_OS_VERSION == FREEBSD_VERSION \
+  || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   static struct utsname my_utsname;
   char*  sysname_wrap(void* FH) { return uname(&my_utsname) ? (unix_failure(FH), (char*)NULL) : my_utsname. sysname; }
   char* nodename_wrap(void* FH) { return uname(&my_utsname) ? (unix_failure(FH), (char*)NULL) : my_utsname.nodename; }

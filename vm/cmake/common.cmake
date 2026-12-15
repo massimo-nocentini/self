@@ -25,9 +25,12 @@ option(SELF_FAST_FLOATS "Select whether to do a build with fast floats" OFF)
 
 option(SELF_PHKMALLOC   "Select whether to build Self with PHK malloc"  OFF)
 
-# do not use X11 on OSX by default.
+# do not use X11 on OSX or Emscripten by default.
 if(APPLE)
   option(SELF_QUARTZ    "Select whether to build Self with Quartz Platform windows" ON)
+  set(SELF_X11_INIT OFF)
+  set(SELF_XFT_INIT OFF)
+elseif(EMSCRIPTEN)
   set(SELF_X11_INIT OFF)
   set(SELF_XFT_INIT OFF)
 else()

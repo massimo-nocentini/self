@@ -51,7 +51,11 @@
   
 // Mac OS X compiler will not allow ErrorCodes::init above, so use inlines:
 inline void    errorCodes_init() {    ErrorCodes::init(); }
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
 inline void      sendDesc_init() {      sendDesc::init(); }
+# else
+inline void      sendDesc_init() { }
+# endif
 inline void IntervalTimer_init() { IntervalTimer::init(); }
 inline void IntervalTimer_exit() { IntervalTimer::exit(); }
  
@@ -124,7 +128,9 @@ void init_globals() {
   UNIX_INIT_DO(CALL_TEMPLATE)
 # endif
 
-if (Assembler::do_the_tests) Assembler::test(); 
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
+  if (Assembler::do_the_tests) Assembler::test(); 
+# endif
 }
 
 void exit_globals() {

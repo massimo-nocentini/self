@@ -1109,6 +1109,11 @@ morphs that have changed and should be redrawn.\x7fModuleInfo: Module: worldMorp
              to sleep for longer than n milliseconds. Thus, this method uses
              the real time clock to decide when it has delayed long enough."
 
+            host osName == 'emscripten' ifTrue: [
+              eventsPending ifTrue: [ ^self ].
+              times delay: (desiredDelay max: 16).
+              ^self
+            ].
             tStart: times real msec.
             [desiredDelay > (times real msec - tStart)] whileTrue: [
               eventsPending ifTrue: [ ^self ].
@@ -1900,6 +1905,7 @@ oldGlobalBounds. \x7fModuleInfo: Module: worldMorph InitialContents: FollowSlot'
         
          platformSpecificNameFor: displayName = ( |
             | 
+            host osName == 'emscripten' ifTrue: [^'web'].
             host osName == 'macOSX' ifTrue: [^'quartz'].
             displayName == 'quartz' ifTrue: [^ ''].
             " Reset to zero if reseting X Display"
@@ -2668,7 +2674,8 @@ IfAbsent: argument if none.\x7fModuleInfo: Module: worldMorph InitialContents: F
             | 
             (
               case
-                if: [host osName == 'macOSX']  Then: [quartzGlobals]
+                if: [host osName == 'emscripten'] Then: [webGlobals]
+                If: [host osName == 'macOSX']     Then: [quartzGlobals]
                 Else: [x11Globals ]
             ) windowCanvas).
         } | ) 

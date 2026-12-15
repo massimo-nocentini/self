@@ -32,7 +32,8 @@
   ||  TARGET_OS_VERSION == MACOSX_VERSION  \
   ||  TARGET_OS_VERSION == NETBSD_VERSION  \
   ||  TARGET_OS_VERSION == FREEBSD_VERSION \
-  ||  TARGET_OS_VERSION ==  LINUX_VERSION
+  ||  TARGET_OS_VERSION ==  LINUX_VERSION  \
+  ||  TARGET_OS_VERSION == EMSCRIPTEN_VERSION
     static void setPageAdvisory(char *start, char *end, int code);
 # endif
 

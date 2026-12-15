@@ -224,14 +224,14 @@ void SignalInterface::handle_OS_signal(int ossig, char* addr, int32 code) {
     LOG_EVENT3("signal %ld pc %#lx npc %#lx",
                ossig, InterruptedContext::the_interrupted_context->pc(), InterruptedContext::the_interrupted_context->next_pc());
             
-  # if TARGET_OS_VERSION != MACOSX_VERSION
+  # if TARGET_OS_VERSION != MACOSX_VERSION && TARGET_OS_VERSION != EMSCRIPTEN_VERSION
   assert(!is_off_signal_stack(), "should be on interrupt stack");
   # endif
   // Linux???
   
   if (handle_SIC_OS_signal(ossig, addr, code))
     return;
-# if TARGET_OS_VERSION == LINUX_VERSION
+# if TARGET_OS_VERSION == LINUX_VERSION || TARGET_OS_VERSION == EMSCRIPTEN_VERSION
   lprintf("\nInternal error: signal %d code %d addr 0x%lx pc 0x%lx.\n",
          (void*)ossig, (void*)code, (void*)(long unsigned)addr,
          (void*)(long unsigned)(InterruptedContext::the_interrupted_context->pc()));
@@ -262,6 +262,10 @@ void SignalInterface::handle_OS_signal(int ossig, char* addr, int32 code) {
 
 
 bool SignalInterface::handle_SIC_OS_signal(int ossig, char* addr, int32 code) {
+# if !(defined(FAST_COMPILER) || defined(SIC_COMPILER))
+  Unused(ossig); Unused(addr); Unused(code);
+  return false;
+# else
   InterruptedContext::the_interrupted_context->must_be_in_self_thread();
   
   assert( !(ossig == SIGNonLifo && code == ST_ShouldNeverHappen),
@@ -288,4 +292,5 @@ bool SignalInterface::handle_SIC_OS_signal(int ossig, char* addr, int32 code) {
   } 
 
   return false;
+# endif // defined(FAST_COMPILER) || defined(SIC_COMPILER)
 }

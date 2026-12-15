@@ -359,8 +359,13 @@ void Conversion::returnToSelf(oop res, char* self_sparc_fp_or_ppc_sp,
   assert(zone::frame_chain_nesting == 0, "frames shouldn't be chained");
   frame* dest_self_fr =
                  this == NULL       ?  currentProcess->last_self_frame(true)
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
               :  isInterpretingArg  ?  convertFrame  // for interpreter, needs to be the official interp frame
                                     :  fixConversionStack_for_returning_to_self( self_sparc_fp_or_ppc_sp, self_sd );
+# else
+              :  convertFrame;
+  Unused(self_sparc_fp_or_ppc_sp);
+# endif
   
   bool wasUncommon, restartSend;
   int32* uncommonPC;
@@ -434,7 +439,7 @@ void Conversion::return_to_compiled_self(
                     char* self_sparc_fp_or_ppc_sp) {
 
   # if !defined(FAST_COMPILER) && !defined(SIC_COMPILER)
-    ShouldNotReachHere(); return 0;
+    ShouldNotReachHere(); return;
   # else
 
     char* continuationPC;

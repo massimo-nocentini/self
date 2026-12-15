@@ -109,6 +109,10 @@ void MachineCache::flush_instruction_cache_range(void* s, void* e) {}
   void MachineCache::flush_instruction_cache_word(void* addr) {}
   void MachineCache::flush_instruction_cache_range(void* s, void* e) {}
 
+# elif TARGET_ARCH == WASM_ARCH
+  void MachineCache::flush_instruction_cache_word(void* addr) { Unused(addr); }
+  void MachineCache::flush_instruction_cache_range(void* s, void* e) { Unused(s); Unused(e); }
+
 # else
   # error for which machine?
 

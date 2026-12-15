@@ -24,11 +24,17 @@ void FrameIterator::do_all() {
 void FrameIterator::do_interpreted() {
   interpreter* interp = f->get_interpreter();
   InterpreterIterator ii(interp, oop_closure, zap, reinit);
+# if TARGET_ARCH == WASM_ARCH
+  WasmSelfFrame* sf = static_cast<WasmSelfFrame*>(f->as_wasm_frame());
+  if (sf->pending_delegatee != NULL) {
+    oop_closure->do_oop(&sf->pending_delegatee);
+  }
+# endif
 }
 
 
 # if !(defined(FAST_COMPILER) || defined(SIC_COMPILER))
-  void do_compiled() { ShouldNotReachHere(); }
+  void FrameIterator::do_compiled() { ShouldNotReachHere(); }
 # endif  
 
 void FrameIterator::do_patched_frame_saved_outgoing_args() {

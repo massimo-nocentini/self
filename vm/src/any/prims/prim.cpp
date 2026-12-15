@@ -77,12 +77,19 @@ fint PrimDesc::arg_count() {
 # define SAFE_NONIDEMPOTENT        false,false, false, false, false, false
 
 
+# if TARGET_ARCH == WASM_ARCH
+#   include "prim_trampoline_wasm.hh"
+#   include "prim_table_arch_wasm.hh"
+#   define fntype(fn) wasm_prim_trampoline<fn>()
+# endif
+
 static PrimDesc fntable1[] = {
 
   // internal prims, in alphabetical order
 
   // CAUTION: the flags of internal prims are (mostly) for documentation
   // purposes, i.e. they are hardwired into the compiler(s)!
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
 {
   "BlockClone", fntype(&clone_block_prim),
   InternalPrimitive, ReceiverMapPrimType,
@@ -185,6 +192,7 @@ static PrimDesc fntable1[] = {
    SAFE_NONIDEMPOTENT,
   "Internal primitive for debugging"
 },
+# endif // defined(FAST_COMPILER) || defined(SIC_COMPILER)
   
   // called from Self code
 {  
@@ -2501,6 +2509,10 @@ static PrimDesc fntable2[] = {
 }   
   };
 
+# if TARGET_ARCH == WASM_ARCH
+#   undef fntype
+# endif
+
 static PrimDesc* fntable[] = { &fntable1[0], &fntable2[0], NULL };
 
 PrimDesc** primDescTable() { return fntable; }
@@ -2541,8 +2553,12 @@ PrimDesc* getPrimDescOfFunction(fntype fn, bool internal) {
 }
 
 PrimDesc* getPrimDescOfFirstInstruction(char* fn_start_arg, bool internal) {
+# if defined(FAST_COMPILER) || defined(SIC_COMPILER)
   // compensate for trapdoors:
   pc_t fn_start = Memory->code->trapdoors->follow_trapdoors(fn_start_arg);
+# else
+  pc_t fn_start = fn_start_arg;
+# endif
 
   PrimDesc* e;
   for (PrimDesc** ft = &fntable[0]; *ft; ft++) {

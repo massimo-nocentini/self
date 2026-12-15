@@ -66,6 +66,11 @@ void   NLRSupport::set_NLR_home_ID_from_C(int32 x) { NLRHomeIDFromC = x; }
 
 
 volatile void NLRSupport::continue_NLR_into_Self(bool remove_patches) {
+# if TARGET_ARCH == WASM_ARCH
+  Unused(remove_patches);
+  set_have_NLR_through_C();
+  return;
+# else
   processSemaphore = true;
   frame* vmf = currentProcess->stack()->first_VM_frame();
   assert(!vmf->is_self_frame() && vmf->sender()->is_self_frame(),
@@ -79,6 +84,7 @@ volatile void NLRSupport::continue_NLR_into_Self(bool remove_patches) {
   else
     continue_NLR_into_compiled_Self(remove_patches, vmf);
   ShouldNotReachHere(); // should not return to here
+# endif
 }
 
 
@@ -152,8 +158,12 @@ bool NLRSupport::is_bad_home_reference(char* addr) {
 void volatile NLRSupport::unwind_stack_to_kill_process(oop res) {
   save_NLR_results(res);
   ResetMonitor sa; // tell the spy
+# if TARGET_ARCH == WASM_ARCH
+  return;
+# else
   continue_NLR_into_Self(true); // reuse NLR for abort
   ShouldNotReachHere(); // should not return to here
+# endif
 }
 
 

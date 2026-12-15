@@ -153,6 +153,9 @@ oop oopClass::verify_prim() {
 oop oopClass::flush_prim() {
   BlockProfilerTicks bpt(include_type);
   Memory->code->flush();
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
   return this;
 }
 
@@ -168,6 +171,9 @@ oop oopClass::markAllUnused_prim() {
 
 oop oopClass::flush_inline_cache_prim() {
   Memory->code->flush_inline_cache();
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
   return this;
 }
 
@@ -365,7 +371,7 @@ oop oopClass::unwind_protect_prim(oop doBlock, oop protectBlock) {
                                    NULL, false)
 #   else
 #   define makeALookup(theLookup, r, s) \
-      simpleLookup theLookup(NormalLookupType, MH_NOT_A_RESEND, r, s, NULL)
+      simpleLookup theLookup(NormalLookupType, r, s, NULL, MH_NOT_A_RESEND)
 #   endif
         
     makeALookup( L, doBlock, VMString[VALUE] );
@@ -487,5 +493,8 @@ oop oopClass::define_prim(oop contents, void *FH) {
     processes->convert();
     Memory->increment_programming_timestamp(); 
   }
+# if TARGET_ARCH == WASM_ARCH
+  wasm_invalidate_lookup_caches();
+# endif
   return result;
 }
