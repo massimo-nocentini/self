@@ -20,6 +20,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Cache Emscripten SDK
         id: cache-emsdk
