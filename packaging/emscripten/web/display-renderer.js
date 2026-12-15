@@ -24,8 +24,8 @@ const textDecoder = new TextDecoder();
 function makeFontCSS(size, style) {
   const italic = (style & 2) ? 'italic ' : '';
   const bold   = (style & 1) ? 'bold ' : '';
-  let family = 'Helvetica, Arial, system-ui, sans-serif';
-  if (style & 4) family = 'ui-monospace, Menlo, Monaco, Consolas, "Courier New", monospace';
+  let family = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif';
+  if (style & 4) family = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
   else if (style & 8) family = 'Georgia, "Times New Roman", serif';
   return `${italic}${bold}${size}px ${family}`;
 }
@@ -47,7 +47,14 @@ export class WebDisplayRenderer {
     this.height = mainCanvas.height || 800;
     this.mainCtx = mainCanvas.getContext('2d', { alpha: false });
     this.surfaces = new Map();
-    this.surfaces.set(0, { canvas: mainCanvas, ctx: this.mainCtx, width: this.width, height: this.height });
+    this.surfaces.set(0, {
+      canvas: mainCanvas,
+      ctx: this.mainCtx,
+      width: this.width,
+      height: this.height,
+      scale: this.dpr,
+      isBitmap: false,
+    });
     this.colorCSS = 'rgb(0,0,0)';
     this.framesRendered = 0;
     this.opsExecuted = 0;
@@ -60,11 +67,12 @@ export class WebDisplayRenderer {
   }
 
   resize(width, height, dpr = 1) {
+    const prevDpr = this.dpr;
     this.width = Math.max(1, width | 0);
     this.height = Math.max(1, height | 0);
     this.dpr = dpr > 0 ? dpr : 1;
-    this.mainCanvas.width = Math.round(this.width * this.dpr);
-    this.mainCanvas.height = Math.round(this.height * this.dpr);
+    this.mainCanvas.width = Math.max(1, Math.round(this.width * this.dpr));
+    this.mainCanvas.height = Math.max(1, Math.round(this.height * this.dpr));
     this.mainCtx = this.mainCanvas.getContext('2d', { alpha: false });
     if (this.mainCtx) {
       this.mainCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -74,7 +82,32 @@ export class WebDisplayRenderer {
       ctx: this.mainCtx,
       width: this.width,
       height: this.height,
+      scale: this.dpr,
+      isBitmap: false,
     });
+
+    // Rescale existing offscreen vector drawing buffers when devicePixelRatio changes
+    if (this.dpr !== prevDpr) {
+      for (const [id, s] of this.surfaces.entries()) {
+        if (id === 0 || s.isBitmap) continue;
+        const pw = Math.max(1, Math.round(s.width * this.dpr));
+        const ph = Math.max(1, Math.round(s.height * this.dpr));
+        const nextCanvas = this.createOffscreen(pw, ph);
+        const nextCtx = nextCanvas.getContext('2d');
+        if (nextCtx) {
+          nextCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          nextCtx.drawImage(s.canvas, 0, 0, s.canvas.width, s.canvas.height, 0, 0, s.width, s.height);
+        }
+        this.surfaces.set(id, {
+          canvas: nextCanvas,
+          ctx: nextCtx,
+          width: s.width,
+          height: s.height,
+          scale: this.dpr,
+          isBitmap: false,
+        });
+      }
+    }
   }
 
   _getCtx(sid) {
@@ -99,9 +132,15 @@ export class WebDisplayRenderer {
           const id = dv.getUint32(pos, true); pos += 4;
           const w  = Math.max(1, dv.getInt32(pos, true)); pos += 4;
           const h  = Math.max(1, dv.getInt32(pos, true)); pos += 4;
-          const canvas = this.createOffscreen(w, h);
+          const scale = this.dpr;
+          const pw = Math.max(1, Math.round(w * scale));
+          const ph = Math.max(1, Math.round(h * scale));
+          const canvas = this.createOffscreen(pw, ph);
           const ctx = canvas.getContext('2d');
-          this.surfaces.set(id, { canvas, ctx, width: w, height: h });
+          if (ctx) {
+            ctx.setTransform(scale, 0, 0, scale, 0, 0);
+          }
+          this.surfaces.set(id, { canvas, ctx, width: w, height: h, scale, isBitmap: false });
           break;
         }
 
@@ -147,9 +186,11 @@ export class WebDisplayRenderer {
           const lw  = dv.getInt32(pos, true);  pos += 4;
           const ctx = this._getCtx(sid);
           if (ctx) {
+            const off = (lw & 1) ? 0.5 : 0;
             ctx.strokeStyle = this.colorCSS;
             ctx.lineWidth = lw;
-            ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+            ctx.lineJoin = 'miter';
+            ctx.strokeRect(x + off, y + off, w, h);
           }
           break;
         }
@@ -164,11 +205,13 @@ export class WebDisplayRenderer {
           const lw  = dv.getInt32(pos, true);  pos += 4;
           const ctx = this._getCtx(sid);
           if (ctx) {
+            const off = (lw & 1) ? 0.5 : 0;
             ctx.strokeStyle = this.colorCSS;
             ctx.lineWidth = lw;
+            ctx.lineCap = 'square';
             ctx.beginPath();
-            ctx.moveTo(x1 + 0.5, y1 + 0.5);
-            ctx.lineTo(x2 + 0.5, y2 + 0.5);
+            ctx.moveTo(x1 + off, y1 + off);
+            ctx.lineTo(x2 + off, y2 + off);
             ctx.stroke();
           }
           break;
@@ -303,7 +346,13 @@ export class WebDisplayRenderer {
           const src   = this.surfaces.get(srcId);
           const dst   = this.surfaces.get(dstId);
           if (src && dst && dst.ctx && sw > 0 && sh > 0) {
-            const sScale = srcId === 0 ? this.dpr : 1;
+            const sScale = src.scale || 1;
+            const dScale = dst.scale || 1;
+            const prevSmooth = dst.ctx.imageSmoothingEnabled;
+            // Exact 1:1 Retina surface blit or crisp 1x pixel-art bitmap copy
+            if (sScale === dScale || src.isBitmap) {
+              dst.ctx.imageSmoothingEnabled = false;
+            }
             dst.ctx.drawImage(
               src.canvas,
               sx * sScale,
@@ -315,6 +364,7 @@ export class WebDisplayRenderer {
               sw,
               sh
             );
+            dst.ctx.imageSmoothingEnabled = prevSmooth;
           }
           break;
         }
@@ -326,11 +376,37 @@ export class WebDisplayRenderer {
           const h   = dv.getInt32(pos, true);  pos += 4;
           const n   = w * h * 4;
           if (w <= 0 || h <= 0 || pos + n > len) return { sawFlush, framesRendered: this.framesRendered, opsExecuted: this.opsExecuted };
-          const ctx = this._getCtx(sid);
-          if (ctx) {
-            const imgData = ctx.createImageData(w, h);
-            imgData.data.set(u8.subarray(pos, pos + n));
-            ctx.putImageData(imgData, 0, 0);
+          const s = this.surfaces.get(sid);
+          if (s && s.ctx) {
+            if (sid === 0 && (s.scale || 1) !== 1) {
+              const tmp = this.createOffscreen(w, h);
+              const tctx = tmp.getContext('2d');
+              if (tctx) {
+                const imgData = tctx.createImageData(w, h);
+                imgData.data.set(u8.subarray(pos, pos + n));
+                tctx.putImageData(imgData, 0, 0);
+                const prevSmooth = s.ctx.imageSmoothingEnabled;
+                s.ctx.imageSmoothingEnabled = false;
+                s.ctx.drawImage(tmp, 0, 0, w, h);
+                s.ctx.imageSmoothingEnabled = prevSmooth;
+              }
+            } else {
+              if (sid !== 0 && (s.scale !== 1 || s.canvas.width !== w || s.canvas.height !== h)) {
+                s.canvas.width = w;
+                s.canvas.height = h;
+                s.width = w;
+                s.height = h;
+                s.scale = 1;
+                s.ctx = s.canvas.getContext('2d');
+                if (s.ctx) s.ctx.setTransform(1, 0, 0, 1, 0, 0);
+              }
+              s.isBitmap = true;
+              if (s.ctx) {
+                const imgData = s.ctx.createImageData(w, h);
+                imgData.data.set(u8.subarray(pos, pos + n));
+                s.ctx.putImageData(imgData, 0, 0);
+              }
+            }
           }
           pos += n;
           break;

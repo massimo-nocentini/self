@@ -194,9 +194,9 @@ function uploadMeasuredFontWidths() {
     const ctx = c.getContext('2d');
     if (!ctx) return;
     const fonts = [
-      '100px Helvetica, Arial, system-ui, sans-serif',
-      'bold 100px Helvetica, Arial, system-ui, sans-serif',
-      '100px ui-monospace, Menlo, Monaco, Consolas, "Courier New", monospace',
+      '100px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif',
+      'bold 100px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif',
+      '100px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
       '100px Georgia, "Times New Roman", serif',
     ];
     const ptr = Module._malloc(95 * 2);

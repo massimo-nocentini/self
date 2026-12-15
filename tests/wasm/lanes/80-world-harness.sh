@@ -43,6 +43,7 @@ try {
     }),
   });
   const renderer = new WebDisplayRenderer(makeMockCanvas(1280, 800), { createOffscreen: makeMockCanvas });
+  renderer.resize(1280, 800, 2);
 
   let out = "";
   let totalCmdBytes = 0;
@@ -116,6 +117,17 @@ try {
   }
   if (lastClipboard !== "hello-from-self") {
     throw new Error("clipboardWrite not received from worker: " + JSON.stringify(lastClipboard));
+  }
+
+  // Verify Retina (2x) offscreen backing buffers stay sharp while 1x bitmaps keep native pixels
+  const offscreenSurfaces = [...renderer.surfaces.entries()].filter(([id]) => id !== 0).map(([, s]) => s);
+  const vectorSurfaces = offscreenSurfaces.filter((s) => !s.isBitmap);
+  const bitmapSurfaces = offscreenSurfaces.filter((s) => s.isBitmap);
+  if (vectorSurfaces.length < 1 || vectorSurfaces.some((s) => s.scale !== 2 || s.canvas.width !== Math.round(s.width * 2))) {
+    throw new Error("Retina vector backing buffer scaling broken: " + JSON.stringify(vectorSurfaces.map((s) => ({ w: s.width, cw: s.canvas.width, scale: s.scale }))));
+  }
+  if (bitmapSurfaces.length < 1 || bitmapSurfaces.some((s) => s.scale !== 1 || s.canvas.width !== s.width)) {
+    throw new Error("Bitmap surface 1x pixel preservation broken");
   }
 
   // Verify display-renderer gracefully ignores truncated command buffers (no RangeError)

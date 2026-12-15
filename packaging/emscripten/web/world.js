@@ -69,12 +69,18 @@ function getViewportSize() {
   return {
     width: Math.max(320, Math.floor(rect.width || window.innerWidth || 1280)),
     height: Math.max(240, Math.floor(rect.height || window.innerHeight - 44 || 760)),
-    dpr: Math.min(window.devicePixelRatio || 1, 2),
+    dpr: Math.min(window.devicePixelRatio || 1, 4),
   };
+}
+
+function applyCanvasCSSSize(width, height) {
+  els.canvas.style.width = `${width}px`;
+  els.canvas.style.height = `${height}px`;
 }
 
 function initDisplayRenderer() {
   const { width, height, dpr } = getViewportSize();
+  applyCanvasCSSSize(width, height);
   if (typeof els.canvas.transferControlToOffscreen === 'function' && typeof Worker !== 'undefined') {
     try {
       const offscreen = els.canvas.transferControlToOffscreen();
@@ -94,8 +100,9 @@ function initDisplayRenderer() {
   fallbackRenderer.resize(width, height, dpr);
 }
 
-function sendResize() {
+function sendResize({ forceExpose = false } = {}) {
   const { width, height, dpr } = getViewportSize();
+  applyCanvasCSSSize(width, height);
   if (displayWorker) {
     displayWorker.postMessage({ type: 'resize', width, height, dpr });
   } else if (fallbackRenderer) {
@@ -103,8 +110,26 @@ function sendResize() {
   }
   if (driver.running) {
     driver.sendDisplayResize(width, height, dpr);
+    if (forceExpose) {
+      driver.sendDisplayEvent({ type: EVT_EXPOSE, x: 0, y: 0, code: 0, mods: 0, ch: 0, ts: 0 });
+    }
   }
 }
+
+// Re-render sharply when browser zoom or display DPR changes
+let dprMediaQuery = null;
+function watchDevicePixelRatio() {
+  if (typeof window.matchMedia !== 'function') return;
+  if (dprMediaQuery) {
+    dprMediaQuery.onchange = null;
+  }
+  dprMediaQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  dprMediaQuery.onchange = () => {
+    watchDevicePixelRatio();
+    sendResize({ forceExpose: true });
+  };
+}
+watchDevicePixelRatio();
 
 driver.on('stdout', (text) => logConsole(text));
 driver.on('stderr', (text) => logConsole(text));
